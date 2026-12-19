@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#05060a">
+  <meta name="description" content="One impossible object. Four living worlds. An interactive, procedural portal gallery.">
+  <title>Portal Cube / Non-Euclidean Gallery</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4" defer></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root { color-scheme: dark; --paper: #e1e4e8; --muted: #626973; --line: rgba(166,183,200,.13); --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: #05060a; }
+    body { color: var(--paper); font-family: var(--mono); -webkit-font-smoothing: antialiased; touch-action: none; user-select: none; }
+    button { font: inherit; color: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; }
+    button:focus-visible, canvas:focus-visible { outline: 1px solid #a9d5de; outline-offset: 7px; }
+    button:disabled { cursor: default; }
+    #scene { position: fixed; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; opacity: 0; transition: opacity 1.6s ease; cursor: grab; }
+    body.is-rendering #scene { opacity: 1; }
+    body.is-dragging #scene { cursor: grabbing !important; }
+    .vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 47%, transparent 28%, rgba(5,6,10,.12) 62%, rgba(5,6,10,.66) 100%); }
+    .interface { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 1.2s ease; }
+    body.is-ready .interface { opacity: 1; visibility: visible; }
+    .masthead { position: absolute; top: max(33px, env(safe-area-inset-top)); left: max(42px, env(safe-area-inset-left)); right: max(42px, env(safe-area-inset-right)); display: flex; align-items: flex-start; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 16px; }
+    .brand-mark { width: 35px; height: 40px; color: #bbc7d1; flex: none; }
+    .brand h1 { font-family: var(--mono); font-size: 25px; font-weight: 400; line-height: 1; letter-spacing: .14em; margin: 0 0 10px; }
+    .brand p { font-size: 8px; letter-spacing: .265em; line-height: 1.5; color: #717b86; margin: 0; }
+    .header-actions { display: flex; gap: 28px; align-items: center; pointer-events: auto; padding-top: 4px; }
+    .edition { color: #565e69; font-size: 8px; letter-spacing: .18em; line-height: 1.9; text-align: right; }
+    .edition span { display: block; color: #929ba5; }
+    .help-button { position: relative; display: grid; place-items: center; width: 33px; height: 33px; background: transparent; border: 1px solid #333b45; border-radius: 50%; font-size: 12px; color: #aeb8c2; transition: color .25s, border-color .25s, transform .25s; }
+    .help-button::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
+    .help-button:hover, .help-button[aria-expanded="true"] { color: #edf4f7; border-color: #8d9ca8; transform: rotate(8deg); }
+    .help-card { position: absolute; pointer-events: auto; top: calc(max(33px, env(safe-area-inset-top)) + 59px); right: max(42px, env(safe-area-inset-right)); width: min(310px, calc(100vw - 40px)); background: rgba(13,17,23,.96); border: 1px solid #2d3540; padding: 24px; backdrop-filter: blur(18px); z-index: 5; animation: help-in .25s ease both; cursor: pointer; }
+    .help-card[hidden] { display: none; }
+    .help-card h2 { font-size: 9px; font-weight: 400; letter-spacing: .17em; color: #d7e2e9; margin: 0 0 16px; }
+    .help-card p { color: #949fab; font-size: 11px; line-height: 1.9; margin: 0; }
+    .help-card .help-dismiss { display: block; margin-top: 18px; color: #667581; letter-spacing: .12em; font-size: 8px; }
+    .side-note { position: absolute; left: 44px; top: 50%; writing-mode: vertical-rl; transform: rotate(180deg) translateY(50%); font-size: 8px; letter-spacing: .24em; color: #3f4752; }
+    .side-note::before { content: ""; display: inline-block; height: 36px; width: 1px; background: #303944; margin-bottom: 17px; }
+    .spatial-marker { position: absolute; right: 43px; top: 50%; width: 19px; height: 19px; opacity: .36; }
+    .spatial-marker::before, .spatial-marker::after { position: absolute; content: ""; background: #73808e; }
+    .spatial-marker::before { width: 19px; height: 1px; top: 9px; }
+    .spatial-marker::after { height: 19px; width: 1px; left: 9px; }
+    .bottom-ui { position: absolute; left: max(42px, env(safe-area-inset-left)); right: max(42px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); }
+    .explore-hint { position: absolute; left: 50%; bottom: 116px; transform: translateX(-50%); white-space: nowrap; display: flex; align-items: center; gap: 13px; color: #929ca7; font-size: 8px; letter-spacing: .19em; transition: opacity 1s ease, margin-bottom 1s ease; }
+    .explore-hint svg { width: 20px; height: 20px; color: #778896; animation: orbit-hint 3.5s ease-in-out infinite; }
+    .explore-hint.is-hidden { opacity: 0; margin-bottom: -5px; }
+    .hint-separator { color: #43515e; font-size: 10px; padding: 0 1px; }
+    .focus-label { position: absolute; bottom: 111px; left: 50%; transform: translate(-50%, 7px); opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; display: flex; align-items: center; gap: 18px; white-space: nowrap; }
+    .focus-label.is-visible { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+    #focused-name { font-size: 10px; letter-spacing: .19em; color: #cbd6dd; }
+    .leave-button { border: 1px solid #35424c; background: rgba(5,6,10,.4); width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; color: #83939e; transition: color .2s, border-color .2s; }
+    .leave-button:hover { border-color: #9cb0bd; color: #e0edf2; }
+    .leave-button svg { width: 9px; height: 9px; }
+    .worlds-line { display: flex; align-items: center; justify-content: space-between; gap: 32px; border-top: 1px solid var(--line); padding-top: 21px; }
+    .catalog-label { font-size: 8px; letter-spacing: .18em; color: #535e6a; line-height: 1.8; flex: 0 0 175px; }
+    .catalog-label span { color: #929ba5; display: block; letter-spacing: .12em; }
+    .world-nav { display: flex; width: min(100%, 716px); justify-content: space-between; align-items: center; gap: 24px; pointer-events: auto; }
+    .world-button { position: relative; border: 0; background: transparent; display: flex; align-items: center; gap: 13px; padding: 9px 0 12px; opacity: .61; transition: opacity .3s, transform .3s; white-space: nowrap; }
+    .world-button::after { position: absolute; left: 28px; bottom: 1px; content: ""; height: 1px; width: 0; background: var(--world-color); transition: width .4s ease; }
+    .world-button:hover, .world-button[aria-pressed="true"] { opacity: 1; transform: translateY(-2px); }
+    .world-button[aria-pressed="true"]::after { width: calc(100% - 28px); }
+    .world-number { font-size: 8px; color: #5a6571; letter-spacing: .08em; align-self: center; }
+    .world-name { font-size: 9px; letter-spacing: .15em; color: #d4dce4; display: flex; gap: 8px; align-items: center; }
+    .world-dot { height: 4px; width: 4px; border-radius: 50%; display: block; background: var(--world-color); box-shadow: 0 0 8px color-mix(in srgb, var(--world-color) 35%, transparent); }
+    .footer-note { display: flex; justify-content: space-between; align-items: center; padding-top: 17px; margin-top: 11px; color: #3f4853; font-size: 7px; letter-spacing: .15em; }
+    .reset-button { pointer-events: auto; color: #75808c; border: 0; background: transparent; padding: 3px 0; font-size: 7px; letter-spacing: .15em; display: flex; align-items: center; gap: 7px; transition: color .2s; }
+    .reset-button:hover { color: #d4e0e9; }
+    .reset-button svg { width: 10px; height: 10px; }
+    .loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 20px; background: #05060a; z-index: 8; pointer-events: none; transition: opacity .8s ease, visibility .8s; }
+    .loading-symbol { margin: auto; width: 25px; height: 25px; border: 1px solid #45515e; transform: rotate(45deg); animation: loading-turn 3s ease-in-out infinite; }
+    .loading p { font-size: 8px; letter-spacing: .25em; color: #83909e; margin: 0; }
+    body.is-rendering .loading { opacity: 0; visibility: hidden; }
+    .error-overlay { position: fixed; inset: 0; z-index: 20; background: #080b11; display: flex; align-items: center; justify-content: center; padding: 32px; text-align: left; }
+    .error-overlay[hidden] { display: none; }
+    .error-content { max-width: 380px; }
+    .error-content .error-eyebrow { font-size: 9px; letter-spacing: .22em; color: #91b9c9; }
+    .error-content h2 { font-family: system-ui, sans-serif; font-size: 27px; font-weight: 400; letter-spacing: -.025em; margin: 19px 0 14px; }
+    .error-content p { font-size: 12px; line-height: 1.9; color: #8f9ba9; user-select: text; }
+    .error-content button { margin-top: 18px; background: transparent; border: 1px solid #435564; padding: 13px 20px; color: #d6e6ed; font-size: 10px; letter-spacing: .14em; }
+    @keyframes help-in { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes orbit-hint { 0%, 100% { transform: translateX(-2px) rotate(-7deg); } 50% { transform: translateX(2px) rotate(7deg); } }
+    @keyframes loading-turn { 0%, 20% { transform: rotate(45deg); opacity: .4; } 60%, 100% { transform: rotate(225deg); opacity: .9; } }
+    @media (min-width: 1600px) { .masthead { top: 44px; left: 55px; right: 55px; } .bottom-ui { left: 55px; right: 55px; bottom: 34px; } .world-nav { width: 800px; } }
+    @media (max-width: 900px) { .catalog-label { flex-basis: 126px; } .world-nav { gap: 15px; } .world-name { font-size: 8px; letter-spacing: .09em; } .world-button { gap: 9px; } .side-note, .spatial-marker { display: none; } }
+    @media (max-width: 640px) {
+      .masthead { top: max(27px, env(safe-area-inset-top)); left: max(23px, env(safe-area-inset-left)); right: max(23px, env(safe-area-inset-right)); }
+      .brand { gap: 12px; } .brand-mark { width: 28px; height: 33px; }
+      .brand h1 { font-size: 19px; letter-spacing: .12em; margin-bottom: 8px; }
+      .brand p { font-size: 6px; letter-spacing: .22em; }
+      .header-actions { padding-top: 0; } .edition { display: none; } .help-button { width: 30px; height: 30px; font-size: 11px; }
+      .help-card { top: calc(max(27px, env(safe-area-inset-top)) + 52px); right: max(23px, env(safe-area-inset-right)); }
+      .bottom-ui { left: max(23px, env(safe-area-inset-left)); right: max(23px, env(safe-area-inset-right)); bottom: max(22px, env(safe-area-inset-bottom)); }
+      .catalog-label { display: none; } .worlds-line { padding-top: 16px; }
+      .world-nav { gap: 8px; width: 100%; } .world-button { display: block; min-width: 54px; padding: 4px 0 12px; text-align: left; }
+      .world-number { display: block; font-size: 7px; margin-bottom: 9px; }
+      .world-name { font-size: 7px; letter-spacing: .07em; gap: 5px; } .world-dot { width: 3px; height: 3px; }
+      .world-button::after { left: 0; } .world-button[aria-pressed="true"]::after { width: 100%; }
+      .footer-note { padding-top: 11px; margin-top: 6px; font-size: 6px; letter-spacing: .1em; }
+      .reset-button { font-size: 6px; letter-spacing: .1em; } .explore-hint { font-size: 7px; gap: 8px; bottom: 148px; letter-spacing: .12em; }
+      .explore-hint svg { width: 18px; height: 18px; } .focus-label { bottom: 145px; } #focused-name { font-size: 9px; }
+    }
+    @media (max-height: 520px) and (orientation: landscape) {
+      .masthead { top: max(18px, env(safe-area-inset-top)); left: max(25px, env(safe-area-inset-left)); right: max(25px, env(safe-area-inset-right)); }
+      .brand h1 { font-size: 18px; } .brand-mark { width: 25px; height: 29px; } .brand p { font-size: 6px; }
+      .bottom-ui { bottom: max(12px, env(safe-area-inset-bottom)); left: max(25px, env(safe-area-inset-left)); right: max(25px, env(safe-area-inset-right)); } .worlds-line { padding-top: 8px; } .footer-note, .catalog-label, .side-note, .spatial-marker { display: none; }
+      .world-nav { width: 100%; } .explore-hint, .focus-label { bottom: 65px; } .edition { display: none; }
+      .help-card { top: calc(max(18px, env(safe-area-inset-top)) + 44px); right: max(25px, env(safe-area-inset-right)); padding: 20px; } .help-card p { font-size: 10px; line-height: 1.7; } .help-card h2 { margin-bottom: 10px; } .help-card .help-dismiss { margin-top: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .15s !important; } }
+  </style>
+</head>
+<body class="select-none">
+  <canvas id="scene" tabindex="0" aria-label="Portal Cube. Drag to orbit, scroll or pinch to zoom. Select a portal or use keys 1 to 4. Press Escape to return."></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <main class="interface" id="interface" aria-label="Portal gallery controls">
+    <header class="masthead">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 36 42" fill="none" aria-hidden="true">
+          <path d="M18 1.7 34.5 11v19L18 39.7 1.5 30V11L18 1.7Z" stroke="currentColor" stroke-width=".9"/>
+          <path d="m1.5 11 16.5 9.6L34.5 11M18 20.6v19.1M18 1.7v18.9M1.5 30 18 20.6 34.5 30" stroke="currentColor" stroke-width=".65" opacity=".6"/>
+          <path d="m18 8.7 10.5 6v12.2L18 33 7.5 26.9V14.7L18 8.7Z" stroke="#79b7bd" stroke-width=".65" opacity=".7"/>
+          <circle cx="18" cy="20.6" r="1.5" fill="#b2dcd8"/>
+        </svg>
+        <div><h1>PORTAL CUBE</h1><p>NON-EUCLIDEAN GALLERY</p></div>
+      </div>
+      <div class="header-actions">
+        <div class="edition" aria-hidden="true">A SPATIAL EXPERIMENT<span>VOL. 001 / INFINITE INTERIORS</span></div>
+        <button class="help-button" id="help-toggle" type="button" aria-label="How to explore" aria-expanded="false" aria-controls="help-card">?</button>
+      </div>
+    </header>
+
+    <section class="help-card" id="help-card" role="dialog" aria-label="How to explore" hidden>
+      <h2>THERE IS MORE INSIDE.</h2>
+      <p>Drag to orbit. Scroll or pinch to get closer. Tap a window, or choose a world below, to linger inside its light. Tap again, tap the void, or press Escape to return. You can also choose worlds with keys 1 to 4.</p>
+      <span class="help-dismiss">TAP ANYWHERE TO CLOSE</span>
+    </section>
+
+    <div class="side-note" aria-hidden="true">FOUR WORLDS. ONE IMPOSSIBLE OBJECT.</div>
+    <div class="spatial-marker" aria-hidden="true"></div>
+
+    <footer class="bottom-ui">
+      <div class="explore-hint" id="explore-hint">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="5.5" transform="rotate(-30 12 12)" stroke="currentColor" stroke-width=".8"/><path d="m6.8 3.6.5 4.1-4.1-.2" stroke="currentColor" stroke-width=".8"/><circle cx="12" cy="12" r="2" fill="currentColor" opacity=".7"/></svg>
+        <span>DRAG TO ORBIT</span><span class="hint-separator">&#183;</span><span>TAP A PORTAL</span>
+      </div>
+      <div class="focus-label" id="focus-label" aria-live="polite" aria-atomic="true">
+        <span id="focused-name"></span>
+        <button class="leave-button" id="leave-world" type="button" aria-label="Leave this world"><svg viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9" stroke="currentColor" stroke-width="1"/></svg></button>
+      </div>
+      <div class="worlds-line">
+        <div class="catalog-label">THE COLLECTION<span>SELECT A DIMENSION</span></div>
+        <nav class="world-nav" aria-label="Choose a portal world">
+          <button type="button" class="world-button" data-world="0" aria-pressed="false" style="--world-color:#e4aa6f"><span class="world-number">01</span><span class="world-name"><i class="world-dot" aria-hidden="true"></i>CANYON</span></button>
+          <button type="button" class="world-button" data-world="1" aria-pressed="false" style="--world-color:#57bfc4"><span class="world-number">02</span><span class="world-name"><i class="world-dot" aria-hidden="true"></i>OCEAN</span></button>
+          <button type="button" class="world-button" data-world="2" aria-pressed="false" style="--world-color:#cb79c9"><span class="world-number">03</span><span class="world-name"><i class="world-dot" aria-hidden="true"></i>NEON CITY</span></button>
+          <button type="button" class="world-button" data-world="3" aria-pressed="false" style="--world-color:#83ceab"><span class="world-number">04</span><span class="world-name"><i class="world-dot" aria-hidden="true"></i>AURORA</span></button>
+        </nav>
+      </div>
+      <div class="footer-note"><span>PROCEDURAL REALITIES / NO TWO VIEWS ALIKE</span><button type="button" class="reset-button" id="reset-view"><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 4a4.3 4.3 0 1 1-.2 3M2 1v3h3" stroke="currentColor" stroke-width=".8"/></svg>RESET VIEW</button></div>
+    </footer>
+  </main>
+
+  <div class="loading" id="loading" role="status"><div class="loading-symbol" aria-hidden="true"></div><p>OPENING A WINDOW</p></div>
+  <div class="error-overlay" id="error-overlay" role="alert" hidden><div class="error-content"><span class="error-eyebrow">PORTAL CUBE / CONNECTION CLOSED</span><h2>A window could not open.</h2><p id="error-message">This experience needs WebGL and an internet connection to load its rendering engine. Please try a current browser with hardware acceleration enabled.</p><button type="button" id="retry-button">TRY AGAIN</button></div></div>
+  <noscript><style>#error-overlay { display: flex; } .loading { display: none; }</style><div class="error-overlay"><div class="error-content"><h2>Enable JavaScript to open the gallery.</h2><p>Portal Cube is a live, interactive 3D experience.</p></div></div></noscript>
+
+  <script type="module">
+    const errorOverlay = document.getElementById('error-overlay');
+    const errorMessage = document.getElementById('error-message');
+    let hasStarted = false;
+
+    function showFailure(message) {
+      errorMessage.textContent = message || 'The rendering engine could not load. Check your connection, then try again in a current browser with WebGL enabled.';
+      errorOverlay.hidden = false;
+      document.getElementById('loading').style.display = 'none';
+    }
+
+    document.getElementById('retry-button').addEventListener('click', () => location.reload());
+    const startupTimeout = setTimeout(() => {
+      if (!hasStarted) showFailure('The rendering engine is taking longer than expected to load. Check your connection and make sure this page is opened over HTTPS.');
+    }, 22000);
+
+    async function startPortalCube() {
+      const modules = await Promise.all([
+        import('three'),
+        import('three/addons/controls/OrbitControls.js'),
+        import('three/addons/utils/CameraUtils.js'),
+        import('three/addons/geometries/RoundedBoxGeometry.js'),
+        import('three/addons/postprocessing/EffectComposer.js'),
+        import('three/addons/postprocessing/RenderPass.js'),
+        import('three/addons/postprocessing/UnrealBloomPass.js'),
+        import('three/addons/postprocessing/OutputPass.js')
+      ]);
+      const THREE = modules[0];
+      const { OrbitControls } = modules[1];
+      const { frameCorners } = modules[2];
+      const { RoundedBoxGeometry } = modules[3];
+      const { EffectComposer } = modules[4];
+      const { RenderPass } = modules[5];
+      const { UnrealBloomPass } = modules[6];
+      const { OutputPass } = modules[7];
+
+      const canvas = document.getElementById('scene');
+      const contextOptions = { alpha: false, antialias: true, stencil: false, depth: true, powerPreference: 'high-performance' };
+      const context = canvas.getContext('webgl2', contextOptions) || canvas.getContext('webgl', contextOptions);
+      if (!context) {
+        showFailure('Your browser cannot open a WebGL window. Enable hardware acceleration, or open this page in a recent version of Safari, Chrome, or Firefox.');
+        clearTimeout(startupTimeout);
+        return;
+      }
+
+      const PI = Math.PI;
+      const TAU = PI * 2;
+      const PORTAL_SIZE = 3.36;
+      const DEFAULT_RADIUS = 8.65;
+      const lowPower = (navigator.hardwareConcurrency || 8) <= 4;
+      let pixelRatio = Math.min(window.devicePixelRatio || 1, lowPower ? 1 : 1.5);
+      const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+      let reducedMotion = motionPreference.matches;
+      let disposed = false;
+      let renderingFailed = false;
+      let running = false;
+      let frameHandle = 0;
+      let resizePending = false;
+      let elapsed = 0;
+      let lastInteraction = 0;
+      let isOrbiting = false;
+      let focusedIndex = -1;
+      let previousBob = 0;
+      let hintDismissed = false;
+      const mainTime = { value: 0 };
+      const worldScenes = [];
+      const generatedTextures = new Set();
+
+      const renderer = new THREE.WebGLRenderer({ canvas, context, ...contextOptions });
+      renderer.setPixelRatio(pixelRatio);
+      renderer.setClearColor(0x05060a, 1);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.shadowMap.enabled = false;
+      renderer.info.autoReset = false;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x05060a);
+      scene.fog = new THREE.FogExp2(0x05060a, .012);
+      const camera = new THREE.PerspectiveCamera(60, 1, .08, 240);
+      const initialPosition = new THREE.Vector3(6.1, 3.05, 7.9).normalize().multiplyScalar(DEFAULT_RADIUS);
+      camera.position.copy(initialPosition).multiplyScalar(reducedMotion ? 1.06 : 1.22);
+      camera.lookAt(0, 0, 0);
+
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      controls.dampingFactor = .065;
+      controls.enablePan = false;
+      controls.minDistance = 5;
+      controls.maxDistance = 14;
+      controls.minPolarAngle = 55 * PI / 180;
+      controls.maxPolarAngle = 125 * PI / 180;
+      controls.rotateSpeed = .48;
+      controls.zoomSpeed = .65;
+      controls.autoRotateSpeed = .3;
+      controls.enabled = false;
+      controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
+
+      scene.add(new THREE.HemisphereLight(0x9bb5d1, 0x12101a, 1.35));
+      const keyLight = new THREE.DirectionalLight(0xffd4a6, 3.1);
+      keyLight.position.set(-5, 9, 7);
+      scene.add(keyLight);
+      const rimLight = new THREE.DirectionalLight(0x73a5c8, 3.4);
+      rimLight.position.set(7, 3, -5);
+      scene.add(rimLight);
+
+      const dummy = new THREE.Object3D();
+      const colorScratch = new THREE.Color();
+      const positionScratch = new THREE.Vector3();
+      const normalScratch = new THREE.Vector3();
+      const destinationPosition = new THREE.Vector3();
+      const destinationTarget = new THREE.Vector3();
+      const bufferSize = new THREE.Vector2();
+      const returnPosition = initialPosition.clone();
+      const returnTarget = new THREE.Vector3();
+      const sphericalScratch = new THREE.Spherical();
+      const clock = new THREE.Clock(false);
+
+      let seed = 68241;
+      function random() {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }
+      const range = (a, b) => a + random() * (b - a);
+      const damp = (a, b, rate, dt) => THREE.MathUtils.lerp(a, b, 1 - Math.exp(-rate * dt));
+      const smoothEase = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+      function setInstance(mesh, index, x, y, z, sx, sy, sz, ry = 0, rz = 0) {
+        dummy.position.set(x, y, z);
+        dummy.rotation.set(0, ry, rz);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(index, dummy.matrix);
+      }
+
+      function makeCanvasTexture(width, height, paint, srgb = true) {
+        const surface = document.createElement('canvas');
+        surface.width = width;
+        surface.height = height;
+        paint(surface.getContext('2d'), width, height);
+        const texture = new THREE.CanvasTexture(surface);
+        if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
+        generatedTextures.add(texture);
+        return texture;
+      }
+
+      const glowTexture = makeCanvasTexture(128, 128, (ctx, w, h) => {
+        const glow = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+        glow.addColorStop(0, 'rgba(255,255,255,1)');
+        glow.addColorStop(.18, 'rgba(255,255,255,.55)');
+        glow.addColorStop(.5, 'rgba(255,255,255,.13)');
+        glow.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, w, h);
+      });
+
+      function makeParticles(count, box, origin, color, kind, time, minSize, maxSize, speed, opacity) {
+        const geometry = new THREE.PlaneGeometry(1, 1);
+        const seeds = new Float32Array(count);
+        for (let i = 0; i < count; i++) seeds[i] = random();
+        geometry.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
+        const material = new THREE.ShaderMaterial({
+          uniforms: {
+            uTime: time, uBox: { value: box }, uColor: { value: new THREE.Color(color) },
+            uKind: { value: kind }, uSpeed: { value: speed }, uOpacity: { value: opacity }
+          },
+          vertexShader: `
+            attribute float aSeed;
+            uniform float uTime, uSpeed, uKind, uOpacity;
+            uniform vec3 uBox;
+            varying vec2 vParticleUv;
+            varying float vParticleAlpha;
+            void main() {
+              vParticleUv = uv;
+              vec3 center = instanceMatrix[3].xyz;
+              if (uKind < 2.5) {
+                center.y = mod(center.y + uTime * uSpeed + uBox.y * 0.5, uBox.y) - uBox.y * 0.5;
+                center.x += sin(uTime * 0.09 + aSeed * 30.0) * 0.35;
+              }
+              vec4 viewCenter = modelViewMatrix * vec4(center, 1.0);
+              vec2 scale = vec2(instanceMatrix[0][0], instanceMatrix[1][1]);
+              viewCenter.xy += position.xy * scale;
+              if (uKind > 1.5 && uKind < 2.5) viewCenter.x += position.y * scale.y * 0.14;
+              gl_Position = projectionMatrix * viewCenter;
+              vParticleAlpha = uOpacity * (0.72 + 0.28 * sin(aSeed * 50.0 + uTime * 0.4));
+            }`,
+          fragmentShader: `
+            uniform vec3 uColor;
+            uniform float uKind;
+            varying vec2 vParticleUv;
+            varying float vParticleAlpha;
+            void main() {
+              float radius = length(vParticleUv - 0.5) * 2.0;
+              float shape = 1.0 - smoothstep(0.05, 1.0, radius);
+              if (uKind > 0.5 && uKind < 1.5) shape = smoothstep(0.52, 0.72, radius) * (1.0 - smoothstep(0.8, 1.0, radius));
+              if (uKind > 1.5 && uKind < 2.5) shape = (1.0 - smoothstep(0.1, 0.5, abs(vParticleUv.x - 0.5))) * sin(vParticleUv.y * 3.14159265);
+              gl_FragColor = vec4(uColor, shape * vParticleAlpha);
+            }`,
+          transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+          side: THREE.DoubleSide, toneMapped: false
+        });
+        const mesh = new THREE.InstancedMesh(geometry, material, count);
+        for (let i = 0; i < count; i++) {
+          const size = range(minSize, maxSize);
+          setInstance(mesh, i, range(-box.x / 2, box.x / 2), range(-box.y / 2, box.y / 2), range(-box.z / 2, box.z / 2), kind === 2 ? size * .025 : size, size, 1);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.position.copy(origin);
+        mesh.frustumCulled = false;
+        return mesh;
+      }
+
+      function worldBase(tilt, fogColor, fogDensity) {
+        const worldScene = new THREE.Scene();
+        worldScene.background = new THREE.Color(fogColor);
+        worldScene.fog = new THREE.FogExp2(fogColor, fogDensity);
+        const exit = new THREE.Group();
+        exit.rotation.y = PI;
+        worldScene.add(exit);
+        const root = new THREE.Group();
+        root.rotation.x = tilt;
+        exit.add(root);
+        const world = { scene: worldScene, root, time: { value: 0 }, movers: [] };
+        worldScenes.push(worldScene);
+        return world;
+      }
+
+      function addSky(world, top, horizon, glow, stars = 0) {
+        const material = new THREE.ShaderMaterial({
+          uniforms: { uTop: { value: new THREE.Color(top) }, uHorizon: { value: new THREE.Color(horizon) }, uGlow: { value: new THREE.Color(glow) }, uStars: { value: stars }, uTime: world.time },
+          vertexShader: `varying vec3 vSkyDirection; void main() { vSkyDirection = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          fragmentShader: `
+            varying vec3 vSkyDirection;
+            uniform vec3 uTop, uHorizon, uGlow;
+            uniform float uStars, uTime;
+            float hash(vec3 p) { p = fract(p * 0.3183099 + vec3(0.1, 0.3, 0.7)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+            void main() {
+              vec3 direction = normalize(vSkyDirection);
+              float height = smoothstep(-0.12, 0.7, direction.y);
+              vec3 color = mix(uHorizon, uTop, height);
+              color += uGlow * pow(max(0.0, 1.0 - abs(direction.y + 0.015) * 3.0), 5.0) * 0.16;
+              float star = smoothstep(0.997, 1.0, hash(floor(direction * 320.0)));
+              color += star * uStars * smoothstep(0.06, 0.4, direction.y) * (0.65 + 0.2 * sin(uTime * 0.15 + direction.x * 90.0));
+              gl_FragColor = vec4(color, 1.0);
+            }`,
+          side: THREE.BackSide, depthWrite: false, toneMapped: false
+        });
+        const sky = new THREE.Mesh(new THREE.SphereGeometry(165, 24, 16), material);
+        sky.frustumCulled = false;
+        world.root.add(sky);
+      }
+
+      function groundMaterial(world, colorA, colorB, mode, fogColor) {
+        return new THREE.ShaderMaterial({
+          uniforms: { uTime: world.time, uA: { value: new THREE.Color(colorA) }, uB: { value: new THREE.Color(colorB) }, uMode: { value: mode }, uFog: { value: new THREE.Color(fogColor) } },
+          vertexShader: `varying vec3 vGround; varying float vGroundDepth; void main() { vGround = position; vec4 p = modelViewMatrix * vec4(position, 1.0); vGroundDepth = -p.z; gl_Position = projectionMatrix * p; }`,
+          fragmentShader: `
+            varying vec3 vGround;
+            varying float vGroundDepth;
+            uniform vec3 uA, uB, uFog;
+            uniform float uTime, uMode;
+            void main() {
+              vec2 p = vGround.xy;
+              float n = sin(p.x * 0.19 + sin(p.y * 0.13) * 3.0) * sin(p.y * 0.31 + p.x * 0.075);
+              vec3 color = mix(uA, uB, n * 0.35 + 0.45);
+              if (uMode < 0.5) {
+                float ridge = pow(0.5 + 0.5 * sin(p.x * 0.64 + p.y * 0.12 + n * 2.0), 7.0);
+                color *= 0.84 + ridge * 0.21;
+              } else if (uMode < 1.5) {
+                float a = sin(p.x * 1.7 + sin(p.y * 1.2 + uTime * 0.35) * 2.0);
+                float b = sin(p.y * 1.5 - sin(p.x * 1.1 - uTime * 0.24) * 2.0);
+                float caustic = pow(max(0.0, 1.0 - abs(a + b) * 0.6), 16.0);
+                color += vec3(0.03, 0.2, 0.18) * caustic * 0.7;
+              } else {
+                float road = 1.0 - smoothstep(0.025, 0.06, abs(fract(p.x * 0.12) - 0.5));
+                color += vec3(0.025, 0.045, 0.07) * road * 0.35;
+                color += vec3(0.045, 0.0, 0.04) * pow(max(0.0, sin(p.x * 0.08 + p.y * 0.12)), 6.0);
+              }
+              float fog = 1.0 - exp(-vGroundDepth * vGroundDepth * 0.0001);
+              gl_FragColor = vec4(mix(color, uFog, min(0.9, fog)), 1.0);
+            }`,
+          side: THREE.DoubleSide
+        });
+      }
+
+      function addGround(world, material, y = -3.1) {
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(290, 180), material);
+        floor.rotation.x = -PI / 2;
+        floor.position.set(0, y, -87);
+        world.root.add(floor);
+        return floor;
+      }
+
+      function addWorldLight(world, sky, ground, intensity, key, keyIntensity, x, y, z) {
+        world.scene.add(new THREE.HemisphereLight(sky, ground, intensity));
+        const light = new THREE.DirectionalLight(key, keyIntensity);
+        light.position.set(-x, y, -z);
+        world.scene.add(light);
+      }
+
+      function buildCanyon() {
+        const world = worldBase(-.36, 0x8c5140, .007);
+        addSky(world, 0x261d2b, 0xd58a56, 0xffb967);
+        addWorldLight(world, 0xffd7a1, 0x4b2530, 1.4, 0xffbf78, 2.5, -30, 10, -35);
+        addGround(world, groundMaterial(world, 0xa76037, 0xc4884c, 0, 0x88503c));
+
+        const mesaGeometry = new THREE.CylinderGeometry(.73, 1, 1, 7, 5, false);
+        const vertices = mesaGeometry.attributes.position;
+        for (let i = 0; i < vertices.count; i++) {
+          const y = vertices.getY(i);
+          const step = 1 + Math.sin(Math.round((y + .5) * 5) * 2.4) * .055;
+          vertices.setXYZ(i, vertices.getX(i) * step, y, vertices.getZ(i) * step);
+        }
+        mesaGeometry.computeVertexNormals();
+        const mesaMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true, side: THREE.DoubleSide });
+        mesaMaterial.onBeforeCompile = shader => {
+          shader.vertexShader = 'varying vec3 vStrata;\n' + shader.vertexShader;
+          shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvStrata = (instanceMatrix * vec4(position, 1.0)).xyz;');
+          shader.fragmentShader = 'varying vec3 vStrata;\n' + shader.fragmentShader;
+          shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nfloat band = sin(vStrata.y * 3.8 + sin(vStrata.x * 0.2) * 0.45);\ndiffuseColor.rgb *= 0.78 + 0.2 * smoothstep(-0.4, 0.35, band);');
+        };
+        mesaMaterial.customProgramCacheKey = () => 'portal-strata-1';
+        const mesas = new THREE.InstancedMesh(mesaGeometry, mesaMaterial, 112);
+        const longShadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTexture, color: 0x26111c, opacity: .34, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), 112);
+        for (let i = 0; i < 112; i++) {
+          let x = range(-125, 125);
+          let z = range(-12, -115);
+          if (z > -33 && (Math.abs(x) < 8 || Math.abs(x - z * .92) < 6)) z -= 26;
+          const h = range(3.7, 14);
+          const width = range(2.2, 7.3);
+          const depth = range(2, 6.3);
+          setInstance(mesas, i, x, -3.1 + h * .5, z, width, h, depth, range(0, TAU));
+          colorScratch.setHSL(range(.055, .095), range(.45, .65), range(.29, .47));
+          mesas.setColorAt(i, colorScratch);
+          dummy.position.set(x + h * .53, -3.075, z + h * .65);
+          dummy.rotation.set(-PI / 2, 0, -2.46);
+          dummy.scale.set(width * 2.8, h * 3.3, 1);
+          dummy.updateMatrix();
+          longShadows.setMatrixAt(i, dummy.matrix);
+        }
+        world.root.add(mesas, longShadows);
+
+        const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x784634, flatShading: true, roughness: 1, side: THREE.DoubleSide }), 58);
+        for (let i = 0; i < 58; i++) {
+          const s = range(.13, .8);
+          setInstance(rocks, i, range(-65, 65), -3.05 + s * .35, range(-2, -55), s * 1.6, s * .7, s, range(0, TAU));
+        }
+        world.root.add(rocks);
+
+        const sun = new THREE.Mesh(new THREE.SphereGeometry(4.4, 24, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, .66, .28), toneMapped: false, side: THREE.DoubleSide }));
+        sun.position.set(-46, 3.7, -51);
+        world.root.add(sun);
+        const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0xffab52, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+        sunGlow.position.copy(sun.position);
+        sunGlow.scale.set(29, 29, 1);
+        world.root.add(sunGlow);
+        world.root.add(makeParticles(145, new THREE.Vector3(185, 17, 100), new THREE.Vector3(0, 1, -48), 0xffc58c, 0, world.time, .018, .065, .12, .34));
+        return world;
+      }
+
+      function buildOcean() {
+        const world = worldBase(-.16, 0x062d36, .016);
+        addSky(world, 0x155864, 0x07313c, 0x49b0a7);
+        addWorldLight(world, 0x75d4d0, 0x02101b, 1.5, 0x6be5d0, 1.8, -10, 18, -12);
+        addGround(world, groundMaterial(world, 0x0c3438, 0x1b4a46, 1, 0x062d36), -3.4);
+
+        const kelpGeometry = new THREE.PlaneGeometry(1, 1, 2, 12);
+        kelpGeometry.translate(0, .5, 0);
+        const kp = kelpGeometry.attributes.position;
+        for (let i = 0; i < kp.count; i++) {
+          const y = kp.getY(i);
+          kp.setX(i, kp.getX(i) * (1.05 - y * .86) + Math.sin(y * 5) * .16);
+        }
+        kelpGeometry.computeVertexNormals();
+        const kelpMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x0b4933, emissiveIntensity: .25, roughness: .88, side: THREE.DoubleSide });
+        kelpMaterial.onBeforeCompile = shader => {
+          shader.uniforms.uKelpTime = world.time;
+          shader.vertexShader = 'uniform float uKelpTime;\n' + shader.vertexShader;
+          shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += sin(uKelpTime * 0.45 + position.y * 3.8 + instanceMatrix[3].x * 0.23) * position.y * position.y * 0.24;');
+        };
+        kelpMaterial.customProgramCacheKey = () => 'portal-kelp-1';
+        const kelp = new THREE.InstancedMesh(kelpGeometry, kelpMaterial, 180);
+        for (let i = 0; i < 180; i++) {
+          setInstance(kelp, i, range(-135, 135), -3.4, range(-3, -105), range(.4, 1.15), range(2.2, 10.5), 1, range(0, TAU));
+          colorScratch.setHSL(range(.37, .47), range(.35, .65), range(.18, .38));
+          kelp.setColorAt(i, colorScratch);
+        }
+        kelp.frustumCulled = false;
+        world.root.add(kelp);
+
+        const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x164249, roughness: 1, flatShading: true, side: THREE.DoubleSide }), 65);
+        for (let i = 0; i < 65; i++) {
+          const s = range(.3, 2.2);
+          setInstance(rocks, i, range(-125, 125), -3.25 + s * .4, range(-4, -90), s * 1.6, s * .7, s, range(0, TAU));
+        }
+        world.root.add(rocks);
+
+        const shaftMaterial = new THREE.ShaderMaterial({
+          uniforms: { uTime: world.time },
+          vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+          fragmentShader: `varying vec2 vUv; uniform float uTime; void main() { float beam = pow(sin(vUv.x * 3.14159265), 3.0); float fade = smoothstep(0.0, 0.3, vUv.y) * (1.0 - smoothstep(0.8, 1.0, vUv.y)); float ripple = 0.8 + 0.2 * sin(vUv.y * 18.0 + uTime * 0.3); gl_FragColor = vec4(0.12, 0.65, 0.57, beam * fade * ripple * 0.075); }`,
+          side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
+        });
+        const shafts = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), shaftMaterial, 19);
+        for (let i = 0; i < 19; i++) setInstance(shafts, i, -123 + i * 13.5, 8, range(-13, -82), range(2, 5), range(22, 35), 1, range(-.6, .6), -.19);
+        shafts.frustumCulled = false;
+        world.root.add(shafts);
+        world.root.add(makeParticles(190, new THREE.Vector3(230, 27, 105), new THREE.Vector3(0, 6, -50), 0x91e6da, 1, world.time, .035, .18, .48, .27));
+
+        const fishShape = new THREE.Shape();
+        fishShape.moveTo(-.4, 0); fishShape.lineTo(-.62, .2); fishShape.lineTo(-.58, -.2); fishShape.lineTo(-.4, 0); fishShape.quadraticCurveTo(.08, -.27, .45, 0); fishShape.quadraticCurveTo(.08, .25, -.4, 0);
+        const fish = new THREE.InstancedMesh(new THREE.ShapeGeometry(fishShape, 3), new THREE.MeshBasicMaterial({ color: 0x123a41, side: THREE.DoubleSide }), 78);
+        for (let i = 0; i < 78; i++) {
+          const s = range(.2, .7);
+          setInstance(fish, i, range(-115, 115), range(-.8, 8), range(-8, -83), s, s, s, range(-.4, .4));
+        }
+        world.root.add(fish);
+        world.movers.push({ object: fish, axis: 'x', origin: 0, amplitude: 1.8, frequency: .13, phase: 0 });
+        return world;
+      }
+
+      function buildCity() {
+        const world = worldBase(-.27, 0x100b23, .009);
+        addSky(world, 0x040612, 0x241235, 0x7b255d, .28);
+        addWorldLight(world, 0x676bba, 0x08050d, .95, 0x6d97c8, 1.1, 20, 30, -10);
+        addGround(world, groundMaterial(world, 0x0a0d17, 0x161123, 2, 0x100b23), -3.6);
+
+        const towerMaterial = new THREE.MeshStandardMaterial({ color: 0x20323d, metalness: .55, roughness: .48, side: THREE.DoubleSide });
+        towerMaterial.onBeforeCompile = shader => {
+          shader.uniforms.uCityTime = world.time;
+          shader.vertexShader = 'varying vec2 vBuildingUv; varying vec3 vBuildingScale; varying vec3 vWindowTint; varying float vRoof; varying float vBuildingSeed;\n' + shader.vertexShader;
+          shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBuildingUv = uv; vBuildingScale = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vWindowTint = instanceColor; vRoof = abs(normal.y); vBuildingSeed = instanceMatrix[3].x * 3.1 + instanceMatrix[3].z * 1.7;');
+          shader.fragmentShader = 'uniform float uCityTime; varying vec2 vBuildingUv; varying vec3 vBuildingScale; varying vec3 vWindowTint; varying float vRoof; varying float vBuildingSeed;\n' + shader.fragmentShader;
+          shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            vec2 cells = vBuildingUv * vec2(max(2.0, vBuildingScale.x * 2.4), vBuildingScale.y * 2.0);
+            vec2 grid = fract(cells);
+            float occupied = step(0.42, fract(sin(dot(floor(cells), vec2(12.9898, 78.233)) + vBuildingSeed) * 43758.5453));
+            float windows = step(0.22, grid.x) * step(grid.x, 0.68) * step(0.32, grid.y) * step(grid.y, 0.67) * occupied * (1.0 - vRoof);
+            totalEmissiveRadiance += vWindowTint * windows * (1.45 + 0.15 * sin(uCityTime * 0.45 + vBuildingSeed));`);
+        };
+        towerMaterial.customProgramCacheKey = () => 'portal-city-windows-1';
+        const towerGeometry = new THREE.BoxGeometry(1, 1, 1);
+        const towers = new THREE.InstancedMesh(towerGeometry, towerMaterial, 205);
+        const strips = new THREE.InstancedMesh(towerGeometry, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, side: THREE.DoubleSide }), 72);
+        const reflectionMaterial = new THREE.ShaderMaterial({
+          uniforms: { uTime: world.time },
+          vertexShader: 'varying vec2 vUv; varying vec3 vTint; void main() { vUv = uv; vTint = instanceColor; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+          fragmentShader: 'varying vec2 vUv; varying vec3 vTint; uniform float uTime; void main() { float streak = pow(sin(vUv.x * 3.14159265), 3.0); float ripple = 0.35 + 0.65 * pow(abs(sin(vUv.y * 75.0 + sin(vUv.x * 24.0) + uTime * 0.4)), 2.0); gl_FragColor = vec4(vTint, streak * ripple * vUv.y * 0.23); }',
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false
+        });
+        const reflections = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), reflectionMaterial, 72);
+        for (let i = 0; i < 205; i++) {
+          let x = range(-130, 130);
+          const z = range(-9, -125);
+          if (Math.abs(x) < 4.8) x += x < 0 ? -6 : 6;
+          const h = range(3, 21);
+          const w = range(1.3, 4);
+          const depth = range(1.5, 4.8);
+          setInstance(towers, i, x, -3.6 + h / 2, z, w, h, depth);
+          colorScratch.set(i % 3 === 0 ? 0xdc3f9e : i % 3 === 1 ? 0x29becb : 0x677de2);
+          towers.setColorAt(i, colorScratch);
+          if (i < 72) {
+            setInstance(strips, i, x - w * .38, -3.6 + h * .56, z + depth * .5 + .012, .045, h * .76, .035);
+            strips.setColorAt(i, colorScratch);
+            dummy.position.set(x, -3.58, z + h * .55);
+            dummy.rotation.set(-PI / 2, 0, 0);
+            dummy.scale.set(w, h * 1.1, 1);
+            dummy.updateMatrix();
+            reflections.setMatrixAt(i, dummy.matrix);
+            reflections.setColorAt(i, colorScratch);
+          }
+        }
+        world.root.add(towers, strips, reflections);
+        world.root.add(makeParticles(720, new THREE.Vector3(240, 38, 120), new THREE.Vector3(0, 12, -57), 0x969ac7, 2, world.time, .3, .9, -8.5, .21));
+
+        const signTexture = makeCanvasTexture(256, 512, (ctx, w, h) => {
+          ctx.clearRect(0, 0, w, h);
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.strokeRect(13, 13, w - 26, h - 26);
+          ctx.font = '500 111px monospace'; ctx.textAlign = 'center';
+          ctx.fillStyle = '#ffffff'; ctx.fillText('V', w / 2, 135); ctx.fillText('O', w / 2, 245); ctx.fillText('I', w / 2, 355); ctx.fillText('D', w / 2, 465);
+        });
+        for (let i = 0; i < 3; i++) {
+          const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 2.7), new THREE.MeshBasicMaterial({ map: signTexture, color: i === 1 ? 0x43e0e4 : 0xeb51ba, transparent: true, side: THREE.DoubleSide, toneMapped: false }));
+          sign.position.set(i === 0 ? -7 : i === 1 ? 10 : -22, i === 1 ? 4 : 1.3, -15 - i * 13);
+          world.root.add(sign);
+        }
+        const drone = new THREE.Mesh(new THREE.OctahedronGeometry(.3), new THREE.MeshBasicMaterial({ color: 0x6edbe8, toneMapped: false, side: THREE.DoubleSide }));
+        drone.position.set(-5, 5, -17);
+        world.root.add(drone);
+        world.movers.push({ object: drone, axis: 'x', origin: -5, amplitude: 5, frequency: .12, phase: 0 });
+        world.movers.push({ object: drone, axis: 'y', origin: 5, amplitude: .5, frequency: .5, phase: 2 });
+        return world;
+      }
+
+      function buildAurora() {
+        const world = worldBase(-.27, 0x101f2c, .006);
+        addSky(world, 0x020913, 0x183b48, 0x266d6a, .6);
+        addWorldLight(world, 0x96ccd9, 0x102531, 1.8, 0xb3e5df, 1.6, -20, 15, -20);
+        const snowGeometry = new THREE.PlaneGeometry(290, 180, 48, 38);
+        const snowVertices = snowGeometry.attributes.position;
+        for (let i = 0; i < snowVertices.count; i++) {
+          const x = snowVertices.getX(i);
+          const y = snowVertices.getY(i);
+          snowVertices.setZ(i, Math.sin(x * .085 + y * .043) * .62 + Math.sin(y * .12) * .32);
+        }
+        snowGeometry.computeVertexNormals();
+        const snowFloor = new THREE.Mesh(snowGeometry, new THREE.MeshStandardMaterial({ color: 0x829ca8, roughness: 1, flatShading: true, side: THREE.DoubleSide }));
+        snowFloor.rotation.x = -PI / 2;
+        snowFloor.position.set(0, -3.6, -87);
+        world.root.add(snowFloor);
+
+        const mountains = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 5), new THREE.MeshStandardMaterial({ color: 0x3d5766, roughness: 1, flatShading: true, side: THREE.DoubleSide }), 76);
+        for (let i = 0; i < 76; i++) {
+          const height = range(4, 14);
+          setInstance(mountains, i, range(-140, 140), -4 + height * .5, range(-45, -132), range(5, 13), height, range(4, 9), range(0, TAU));
+          colorScratch.setHSL(range(.53, .59), .2, range(.2, .36));
+          mountains.setColorAt(i, colorScratch);
+        }
+        world.root.add(mountains);
+        const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x4e6573, flatShading: true, roughness: 1, side: THREE.DoubleSide }), 55);
+        for (let i = 0; i < 55; i++) {
+          const s = range(.2, 1.5);
+          setInstance(rocks, i, range(-115, 115), -3.3 + s * .2, range(-4, -72), s * 1.6, s * .7, s, range(0, TAU));
+        }
+        world.root.add(rocks);
+
+        const auroraGeometry = new THREE.PlaneGeometry(270, 34, 100, 10);
+        for (let i = 0; i < 2; i++) {
+          const material = new THREE.ShaderMaterial({
+            uniforms: { uTime: world.time, uPhase: { value: i * 2.7 } },
+            vertexShader: `
+              varying vec2 vAuroraUv; uniform float uTime, uPhase;
+              void main() {
+                vAuroraUv = uv; vec3 p = position;
+                p.z += sin(p.x * 0.055 + uTime * 0.09 + uPhase) * 6.0 + sin(p.x * 0.12 + uPhase) * 1.8;
+                p.y += sin(p.x * 0.048 + uTime * 0.12 + uPhase) * 2.0;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+              }`,
+            fragmentShader: `
+              varying vec2 vAuroraUv; uniform float uTime, uPhase;
+              void main() {
+                float x = vAuroraUv.x;
+                float bottom = 0.15 + sin(x * 15.0 + uTime * 0.09 + uPhase) * 0.09 + sin(x * 39.0 - uTime * 0.06) * 0.025;
+                float rise = vAuroraUv.y - bottom;
+                float curtain = smoothstep(0.0, 0.065, rise) * exp(-max(0.0, rise) * 5.5);
+                float filaments = 0.48 + 0.34 * sin(x * 470.0 + sin(x * 60.0 + uTime * 0.08) * 2.0) + 0.16 * sin(x * 921.0);
+                vec3 color = mix(vec3(0.11, 0.9, 0.56), vec3(0.12, 0.45, 0.8), smoothstep(0.08, 0.55, rise));
+                color = mix(color, vec3(0.4, 0.2, 0.65), smoothstep(0.35, 0.85, rise));
+                float ends = smoothstep(0.0, 0.08, x) * (1.0 - smoothstep(0.92, 1.0, x));
+                gl_FragColor = vec4(color, curtain * filaments * ends * 0.8);
+              }`,
+            transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false
+          });
+          const aurora = new THREE.Mesh(auroraGeometry, material);
+          aurora.position.set(0, 13 + i * 5, -45 - i * 27);
+          aurora.rotation.y = i === 0 ? -.07 : .14;
+          aurora.frustumCulled = false;
+          world.root.add(aurora);
+        }
+        const moon = new THREE.Mesh(new THREE.SphereGeometry(2.1, 20, 14), new THREE.MeshBasicMaterial({ color: 0xaacbd7, toneMapped: false, side: THREE.DoubleSide }));
+        moon.position.set(-35, 21, -105);
+        world.root.add(moon);
+        world.root.add(makeParticles(230, new THREE.Vector3(225, 25, 110), new THREE.Vector3(0, 6, -52), 0xc0e0e5, 0, world.time, .025, .075, -.46, .55));
+        return world;
+      }
+
+      const cube = new THREE.Group();
+      cube.rotation.y = -.06;
+      scene.add(cube);
+
+      const stoneTexture = makeCanvasTexture(256, 256, (ctx, w, h) => {
+        const image = ctx.createImageData(w, h);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const i = (y * w + x) * 4;
+            const vein = Math.pow(Math.abs(Math.sin(x * .026 + Math.sin(y * .017) * 1.8)), 15) * 11;
+            const value = 156 + range(-23, 23) + vein;
+            image.data[i] = value - 3; image.data[i + 1] = value; image.data[i + 2] = value + 4; image.data[i + 3] = 255;
+          }
+        }
+        ctx.putImageData(image, 0, 0);
+      });
+      stoneTexture.wrapS = stoneTexture.wrapT = THREE.RepeatWrapping;
+      stoneTexture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      const stoneMaterial = new THREE.MeshStandardMaterial({ color: 0x626d7a, map: stoneTexture, bumpMap: stoneTexture, bumpScale: .017, roughness: .86, metalness: .24 });
+      const core = new THREE.Mesh(new THREE.BoxGeometry(3.77, 3.68, 3.77), stoneMaterial);
+      cube.add(core);
+      const beamGeometry = new RoundedBoxGeometry(1, 1, 1, 2, .065);
+      const beams = new THREE.InstancedMesh(beamGeometry, stoneMaterial, 16);
+      const beamPositions = [[0, 1.85, 4, .3], [0, -1.85, 4, .3], [-1.85, 0, .3, 3.4], [1.85, 0, .3, 3.4]];
+      const yAxis = new THREE.Vector3(0, 1, 0);
+      for (let face = 0; face < 4; face++) {
+        for (let j = 0; j < 4; j++) {
+          const beam = beamPositions[j];
+          positionScratch.set(beam[0], beam[1], 1.94).applyAxisAngle(yAxis, face * PI / 2);
+          setInstance(beams, face * 4 + j, positionScratch.x, positionScratch.y, positionScratch.z, beam[2], beam[3], .26, face * PI / 2);
+        }
+      }
+      cube.add(beams);
+      const capGeometry = new RoundedBoxGeometry(4.025, .2, 4.025, 3, .045);
+      const topCap = new THREE.Mesh(capGeometry, stoneMaterial);
+      topCap.position.y = 1.96;
+      const bottomCap = new THREE.Mesh(capGeometry, stoneMaterial);
+      bottomCap.position.y = -1.96;
+      cube.add(topCap, bottomCap);
+
+      const engravingTexture = makeCanvasTexture(768, 768, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = '#b4c4d0'; ctx.lineWidth = 1.2;
+        ctx.strokeRect(38, 38, w - 76, h - 76);
+        ctx.strokeRect(49, 49, w - 98, h - 98);
+        ctx.strokeStyle = '#8498a6'; ctx.lineWidth = .8;
+        ctx.strokeRect(104, 104, w - 208, h - 208);
+        ctx.save(); ctx.translate(w / 2, h / 2);
+        ctx.strokeStyle = '#adbcc7'; ctx.rotate(PI / 4); ctx.strokeRect(-68, -68, 136, 136); ctx.strokeRect(-55, -55, 110, 110); ctx.restore();
+        ctx.strokeStyle = '#a5b7c1';
+        ctx.beginPath(); ctx.arc(w / 2, h / 2, 119, 0, TAU); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(w / 2 - 15, h / 2); ctx.lineTo(w / 2 + 15, h / 2); ctx.moveTo(w / 2, h / 2 - 15); ctx.lineTo(w / 2, h / 2 + 15); ctx.stroke();
+        for (let i = 0; i < 40; i++) {
+          const p = 81 + i * (w - 162) / 39;
+          const len = i % 5 === 0 ? 13 : 5;
+          ctx.beginPath(); ctx.moveTo(p, 38); ctx.lineTo(p, 38 + len); ctx.moveTo(p, h - 38); ctx.lineTo(p, h - 38 - len); ctx.stroke();
+        }
+        ctx.fillStyle = '#bdccd4'; ctx.textAlign = 'center'; ctx.font = '15px monospace'; ctx.fillText('P / C', w / 2, h / 2 + 170);
+        ctx.font = '9px monospace'; ctx.fillText('FOUR SPACES / ONE VOLUME', w / 2, h - 73);
+      });
+      const engravingMaterial = new THREE.MeshBasicMaterial({ map: engravingTexture, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+      const topEngraving = new THREE.Mesh(new THREE.PlaneGeometry(3.95, 3.95), engravingMaterial);
+      topEngraving.rotation.x = -PI / 2;
+      topEngraving.position.y = 2.062;
+      const bottomEngraving = new THREE.Mesh(topEngraving.geometry, engravingMaterial);
+      bottomEngraving.rotation.x = PI / 2;
+      bottomEngraving.position.y = -2.062;
+      cube.add(topEngraving, bottomEngraving);
+
+      function squareRing(outer, inner) {
+        const o = outer / 2, i = inner / 2;
+        const shape = new THREE.Shape();
+        shape.moveTo(-o, -o); shape.lineTo(o, -o); shape.lineTo(o, o); shape.lineTo(-o, o); shape.closePath();
+        const hole = new THREE.Path();
+        hole.moveTo(-i, -i); hole.lineTo(-i, i); hole.lineTo(i, i); hole.lineTo(i, -i); hole.closePath();
+        shape.holes.push(hole);
+        return shape;
+      }
+
+      const trimGeometry = new THREE.ExtrudeGeometry(squareRing(3.56, PORTAL_SIZE), { depth: .05, bevelEnabled: true, bevelThickness: .009, bevelSize: .008, bevelSegments: 2, steps: 1 });
+      const trimMaterial = new THREE.MeshStandardMaterial({ color: 0x18212a, metalness: .72, roughness: .43 });
+      const seamGeometry = new THREE.ShapeGeometry(squareRing(3.574, 3.551));
+      const edgeGlowGeometry = new THREE.PlaneGeometry(3.8, 3.8);
+      const portalGeometry = new THREE.PlaneGeometry(PORTAL_SIZE, PORTAL_SIZE);
+      const exitFlip = new THREE.Matrix4().makeRotationY(PI);
+      const configs = [
+        { number: '01', name: 'CANYON', color: 0xe9aa69, build: buildCanyon },
+        { number: '02', name: 'OCEAN', color: 0x56c9d0, build: buildOcean },
+        { number: '03', name: 'NEON CITY', color: 0xe777c6, build: buildCity },
+        { number: '04', name: 'AURORA TUNDRA', color: 0x79d8b4, build: buildAurora }
+      ];
+
+      class Portal {
+        constructor(config, index) {
+          this.config = config;
+          this.index = index;
+          this.world = config.build();
+          this.camera = new THREE.PerspectiveCamera(50, 1, .1, 235);
+          this.target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.UnsignedByteType, depthBuffer: true, stencilBuffer: false, generateMipmaps: false });
+          this.target.texture.name = `Portal ${config.name}`;
+          this.group = new THREE.Group();
+          this.group.rotation.y = index * PI / 2;
+          this.group.position.set(Math.sin(index * PI / 2) * 2.018, 0, Math.cos(index * PI / 2) * 2.018);
+          cube.add(this.group);
+          this.material = new THREE.MeshBasicMaterial({ map: this.target.texture, toneMapped: false });
+          this.plane = new THREE.Mesh(portalGeometry, this.material);
+          this.plane.position.z = -.015;
+          this.plane.userData.portalIndex = index;
+          this.group.add(this.plane);
+          this.group.add(new THREE.Mesh(trimGeometry, trimMaterial));
+          this.baseColor = new THREE.Color(config.color);
+          this.seamMaterial = new THREE.MeshBasicMaterial({ color: this.baseColor, toneMapped: false });
+          this.seam = new THREE.Mesh(seamGeometry, this.seamMaterial);
+          this.seam.position.z = .063;
+          this.group.add(this.seam);
+          this.edgeGlowMaterial = new THREE.ShaderMaterial({
+            uniforms: { uTint: { value: this.baseColor }, uStrength: { value: .7 } },
+            vertexShader: 'varying vec2 vEdgeUv; void main() { vEdgeUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+            fragmentShader: 'varying vec2 vEdgeUv; uniform vec3 uTint; uniform float uStrength; void main() { vec2 p = abs(vEdgeUv - 0.5); float radius = max(p.x, p.y); if (radius < 0.444) discard; float distanceToSeam = (radius - 0.469) * 3.8; float glow = exp(-distanceToSeam * distanceToSeam * 950.0); gl_FragColor = vec4(uTint, glow * uStrength * 0.2); }',
+            transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
+          });
+          const edgeGlow = new THREE.Mesh(edgeGlowGeometry, this.edgeGlowMaterial);
+          edgeGlow.position.z = .073;
+          this.group.add(edgeGlow);
+          this.inverseEntry = new THREE.Matrix4();
+          this.virtualMatrix = new THREE.Matrix4();
+          this.scale = new THREE.Vector3();
+          this.position = new THREE.Vector3();
+          this.normal = new THREE.Vector3();
+          this.eyeDirection = new THREE.Vector3();
+          this.bottomLeft = new THREE.Vector3(PORTAL_SIZE / 2, -PORTAL_SIZE / 2, 0);
+          this.bottomRight = new THREE.Vector3(-PORTAL_SIZE / 2, -PORTAL_SIZE / 2, 0);
+          this.topLeft = new THREE.Vector3(PORTAL_SIZE / 2, PORTAL_SIZE / 2, 0);
+          this.brightness = 1;
+          this.pulse = 0;
+          this.hover = 0;
+          this.isHovered = false;
+        }
+
+        resize(width, height) {
+          this.target.setSize(width, height);
+          this.camera.aspect = width / height;
+        }
+
+        update(dt) {
+          const focused = focusedIndex === this.index;
+          const worldRate = reducedMotion ? .45 : focused ? 1.4 : 1;
+          this.world.time.value += dt * worldRate;
+          const time = this.world.time.value;
+          for (let i = 0; i < this.world.movers.length; i++) {
+            const mover = this.world.movers[i];
+            mover.object.position[mover.axis] = mover.origin + Math.sin(time * mover.frequency + mover.phase) * mover.amplitude;
+          }
+          this.brightness = damp(this.brightness, focusedIndex < 0 ? 1 : focused ? 1.14 : .5, 4.5, dt);
+          this.material.color.setScalar(this.brightness);
+          this.pulse *= Math.exp(-dt * 4.5);
+          this.hover = damp(this.hover, this.isHovered ? 1 : 0, 8, dt);
+          const shimmer = reducedMotion ? 0 : Math.sin(elapsed * .85 + this.index * 1.6) * .12;
+          const dim = focusedIndex >= 0 && !focused ? .48 : 1;
+          const intensity = this.index === 2 ? 2.9 : 2.1;
+          this.seamMaterial.color.copy(this.baseColor).multiplyScalar((intensity + shimmer + this.pulse * 2.6 + this.hover * .7) * dim);
+          this.edgeGlowMaterial.uniforms.uStrength.value = (.7 + this.hover * .4 + this.pulse) * dim;
+        }
+
+        render() {
+          this.position.setFromMatrixPosition(this.plane.matrixWorld);
+          this.normal.set(0, 0, 1).transformDirection(this.plane.matrixWorld);
+          this.eyeDirection.subVectors(camera.position, this.position).normalize();
+          if (this.eyeDirection.dot(this.normal) < .025) return;
+
+          // A half-turn maps entry space to exit space. The asymmetric frustum
+          // projects the actual window corners, so this is parallax, not a video.
+          this.inverseEntry.copy(this.plane.matrixWorld).invert();
+          this.virtualMatrix.copy(exitFlip).multiply(this.inverseEntry).multiply(camera.matrixWorld);
+          this.virtualMatrix.decompose(this.camera.position, this.camera.quaternion, this.scale);
+          this.camera.near = Math.max(.025, -this.camera.position.z + .012);
+          frameCorners(this.camera, this.bottomLeft, this.bottomRight, this.topLeft, false);
+          this.camera.updateMatrixWorld(true);
+
+          // The near plane coincides with the exit. Nothing in front can leak in.
+          this.plane.visible = false;
+          renderer.setRenderTarget(this.target);
+          renderer.clear();
+          renderer.render(this.world.scene, this.camera);
+          this.plane.visible = true;
+        }
+      }
+
+      const portals = configs.map((config, index) => new Portal(config, index));
+      const portalPlanes = portals.map(portal => portal.plane);
+
+      const stars = makeParticles(340, new THREE.Vector3(110, 75, 95), new THREE.Vector3(0, 12, -22), 0xa0b4c9, 3, mainTime, .018, .055, 0, .4);
+      scene.add(stars);
+      const dust = makeParticles(105, new THREE.Vector3(27, 19, 21), new THREE.Vector3(0, 1, -1), 0x9db3bc, 0, mainTime, .006, .024, .055, .3);
+      scene.add(dust);
+
+      const halo = new THREE.Group();
+      halo.position.set(0, .5, -4.8);
+      halo.rotation.set(.15, -.22, -.3);
+      halo.add(new THREE.Mesh(new THREE.TorusGeometry(5.3, .006, 3, 160), new THREE.MeshBasicMaterial({ color: 0x526574, transparent: true, opacity: .18, depthWrite: false })));
+      const haloArc = new THREE.Mesh(new THREE.TorusGeometry(5.39, .004, 3, 100, PI * 1.3), new THREE.MeshBasicMaterial({ color: 0x596c78, transparent: true, opacity: .13, depthWrite: false }));
+      haloArc.rotation.z = .8;
+      halo.add(haloArc);
+      scene.add(halo);
+
+      const floorMaterial = new THREE.ShaderMaterial({
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying vec2 vUv; void main() { vec2 p = (vUv - 0.5) * 2.0; float center = exp(-dot(p, p) * 7.0); float cool = exp(-dot(p - vec2(0.19, 0.0), p - vec2(0.19, 0.0)) * 30.0); float warm = exp(-dot(p + vec2(0.19, 0.0), p + vec2(0.19, 0.0)) * 30.0); vec3 c = vec3(0.006, 0.009, 0.014) * center + vec3(0.002, 0.012, 0.014) * cool + vec3(0.012, 0.006, 0.002) * warm; gl_FragColor = vec4(c, center * 0.8); }`,
+        transparent: true, depthWrite: false, toneMapped: false
+      });
+      const atmosphereFloor = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), floorMaterial);
+      atmosphereFloor.rotation.x = -PI / 2;
+      atmosphereFloor.position.y = -3.05;
+      scene.add(atmosphereFloor);
+      const shadowTexture = makeCanvasTexture(128, 128, (ctx, w, h) => {
+        const gradient = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+        gradient.addColorStop(0, 'rgba(0,0,0,.9)'); gradient.addColorStop(.4, 'rgba(0,0,0,.6)'); gradient.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gradient; ctx.fillRect(0, 0, w, h);
+      });
+      const contactShadow = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, opacity: .65, depthWrite: false }));
+      contactShadow.rotation.x = -PI / 2;
+      contactShadow.position.y = -3.035;
+      scene.add(contactShadow);
+
+      const canUseHDR = renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float');
+      const composerTarget = new THREE.WebGLRenderTarget(1, 1, { type: canUseHDR ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: true, stencilBuffer: false });
+      const composer = new EffectComposer(renderer, composerTarget);
+      const renderPass = new RenderPass(scene, camera);
+      const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), reducedMotion ? .4 : .6, .4, .85);
+      const outputPass = new OutputPass();
+      composer.addPass(renderPass);
+      composer.addPass(bloom);
+      composer.addPass(outputPass);
+      let bloomEnabled = canUseHDR;
+      let performanceDecided = !canUseHDR;
+      let measuredTime = 0;
+      let measuredFrames = 0;
+      let previousFrameTime = 0;
+      let measurementStart = 0;
+
+      const ui = {
+        hint: document.getElementById('explore-hint'),
+        focus: document.getElementById('focus-label'),
+        name: document.getElementById('focused-name'),
+        help: document.getElementById('help-card'),
+        helpButton: document.getElementById('help-toggle'),
+        worldButtons: Array.from(document.querySelectorAll('[data-world]'))
+      };
+
+      function dismissHint() {
+        if (hintDismissed) return;
+        hintDismissed = true;
+        ui.hint.classList.add('is-hidden');
+        ui.hint.setAttribute('aria-hidden', 'true');
+      }
+
+      function markInteraction() {
+        lastInteraction = elapsed;
+        dismissHint();
+      }
+
+      function updateFocusUI() {
+        ui.focus.classList.toggle('is-visible', focusedIndex >= 0);
+        ui.focus.setAttribute('aria-hidden', focusedIndex < 0 ? 'true' : 'false');
+        document.getElementById('leave-world').tabIndex = focusedIndex < 0 ? -1 : 0;
+        if (focusedIndex >= 0) ui.name.textContent = `${configs[focusedIndex].number} / ${configs[focusedIndex].name}`;
+        for (let i = 0; i < ui.worldButtons.length; i++) ui.worldButtons[i].setAttribute('aria-pressed', String(i === focusedIndex));
+      }
+
+      function setHelp(open) {
+        ui.help.hidden = !open;
+        ui.helpButton.setAttribute('aria-expanded', String(open));
+      }
+
+      const transition = {
+        active: true, kind: 'intro', elapsed: 0, duration: reducedMotion ? .8 : 2,
+        from: new THREE.Spherical().setFromVector3(camera.position),
+        to: new THREE.Spherical().setFromVector3(initialPosition),
+        fromTarget: new THREE.Vector3(), toTarget: new THREE.Vector3()
+      };
+
+      function setOrbitLimits() {
+        controls.minAzimuthAngle = -Infinity;
+        controls.maxAzimuthAngle = Infinity;
+        controls.minPolarAngle = 55 * PI / 180;
+        controls.maxPolarAngle = 125 * PI / 180;
+        controls.minDistance = 5;
+        controls.maxDistance = 14;
+        controls.rotateSpeed = .48;
+      }
+
+      function setFocusedLimits() {
+        if (focusedIndex < 0) return;
+        const theta = controls.getAzimuthalAngle();
+        const phi = controls.getPolarAngle();
+        controls.minAzimuthAngle = theta - .25;
+        controls.maxAzimuthAngle = theta + .25;
+        controls.minPolarAngle = phi - .17;
+        controls.maxPolarAngle = phi + .17;
+        controls.minDistance = 5;
+        controls.maxDistance = 7.8;
+        controls.rotateSpeed = .25;
+      }
+
+      function beginTransition(position, target, kind) {
+        if (transition.kind === 'intro') document.body.classList.add('is-ready');
+        controls.autoRotate = false;
+        setOrbitLimits();
+        controls.enableDamping = false;
+        controls.update(0);
+        controls.enableDamping = true;
+        controls.enabled = false;
+        transition.from.setFromVector3(camera.position);
+        transition.to.setFromVector3(position);
+        let angle = transition.to.theta - transition.from.theta;
+        angle = ((angle + PI) % TAU + TAU) % TAU - PI;
+        transition.to.theta = transition.from.theta + angle;
+        transition.fromTarget.copy(controls.target);
+        transition.toTarget.copy(target);
+        transition.elapsed = 0;
+        transition.duration = reducedMotion ? .4 : .85;
+        transition.kind = kind;
+        transition.active = true;
+      }
+
+      function focusWorld(index) {
+        if (disposed) return;
+        markInteraction();
+        setHelp(false);
+        if (focusedIndex === index) { releaseWorld(false); return; }
+        if (focusedIndex < 0) {
+          returnPosition.copy(camera.position);
+          returnTarget.copy(controls.target);
+        }
+        focusedIndex = index;
+        const portal = portals[index];
+        portal.pulse = reducedMotion ? .35 : 1;
+        cube.updateMatrixWorld(true);
+        destinationTarget.setFromMatrixPosition(portal.plane.matrixWorld);
+        normalScratch.set(0, 0, 1).transformDirection(portal.plane.matrixWorld);
+        destinationPosition.copy(destinationTarget).addScaledVector(normalScratch, 5.3);
+        destinationPosition.y += 1.25;
+        beginTransition(destinationPosition, destinationTarget, 'focus');
+        updateFocusUI();
+      }
+
+      function releaseWorld(reset) {
+        markInteraction();
+        focusedIndex = -1;
+        if (reset) {
+          returnPosition.copy(initialPosition);
+          returnTarget.set(0, 0, 0);
+        }
+        beginTransition(returnPosition, returnTarget, 'release');
+        updateFocusUI();
+      }
+
+      function advanceTransition(dt) {
+        transition.elapsed += dt;
+        const progress = Math.min(1, transition.elapsed / transition.duration);
+        const eased = transition.kind === 'intro' ? 1 - Math.pow(1 - progress, 3) : smoothEase(progress);
+        sphericalScratch.radius = THREE.MathUtils.lerp(transition.from.radius, transition.to.radius, eased);
+        sphericalScratch.phi = THREE.MathUtils.lerp(transition.from.phi, transition.to.phi, eased);
+        sphericalScratch.theta = THREE.MathUtils.lerp(transition.from.theta, transition.to.theta, eased);
+        camera.position.setFromSpherical(sphericalScratch);
+        controls.target.lerpVectors(transition.fromTarget, transition.toTarget, eased);
+        camera.lookAt(controls.target);
+        if (progress >= 1) {
+          transition.active = false;
+          controls.enabled = true;
+          controls.update(0);
+          if (focusedIndex >= 0) setFocusedLimits();
+          if (transition.kind === 'intro') document.body.classList.add('is-ready');
+        }
+      }
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      const pointerStart = new THREE.Vector2();
+      const activePointers = new Set();
+      const rayHits = [];
+      let pointerDownTime = 0;
+      let pointerTravel = 0;
+      let wasMultiTouch = false;
+
+      function hitPortal(x, y) {
+        const bounds = canvas.getBoundingClientRect();
+        pointer.set((x - bounds.left) / bounds.width * 2 - 1, -(y - bounds.top) / bounds.height * 2 + 1);
+        camera.updateMatrixWorld(true);
+        cube.updateMatrixWorld(true);
+        raycaster.setFromCamera(pointer, camera);
+        rayHits.length = 0;
+        raycaster.intersectObjects(portalPlanes, false, rayHits);
+        return rayHits.length ? rayHits[0].object.userData.portalIndex : -1;
+      }
+
+      function onPointerDown(event) {
+        if (event.button !== 0 && event.pointerType === 'mouse') return;
+        activePointers.add(event.pointerId);
+        if (activePointers.size === 1) {
+          pointerStart.set(event.clientX, event.clientY);
+          pointerDownTime = performance.now();
+          pointerTravel = 0;
+          wasMultiTouch = false;
+        } else wasMultiTouch = true;
+        markInteraction();
+      }
+
+      function onPointerMove(event) {
+        if (activePointers.has(event.pointerId)) {
+          const dx = event.clientX - pointerStart.x;
+          const dy = event.clientY - pointerStart.y;
+          pointerTravel = Math.max(pointerTravel, dx * dx + dy * dy);
+        }
+        if (event.pointerType === 'mouse' && !activePointers.size && !transition.active) {
+          const hit = hitPortal(event.clientX, event.clientY);
+          canvas.style.cursor = hit >= 0 ? 'pointer' : 'grab';
+          for (let i = 0; i < portals.length; i++) portals[i].isHovered = i === hit;
+        }
+      }
+
+      function onPointerUp(event) {
+        if (!activePointers.has(event.pointerId)) return;
+        activePointers.delete(event.pointerId);
+        if (activePointers.size || wasMultiTouch || pointerTravel > 64 || performance.now() - pointerDownTime > 500 || transition.active) return;
+        const hit = hitPortal(event.clientX, event.clientY);
+        if (hit >= 0) focusWorld(hit);
+        else if (focusedIndex >= 0) releaseWorld(false);
+      }
+
+      function onPointerCancel() {
+        activePointers.clear();
+        wasMultiTouch = true;
+        isOrbiting = false;
+        document.body.classList.remove('is-dragging');
+      }
+
+      controls.addEventListener('start', () => {
+        isOrbiting = true;
+        markInteraction();
+        document.body.classList.add('is-dragging');
+      });
+      controls.addEventListener('end', () => {
+        isOrbiting = false;
+        lastInteraction = elapsed;
+        document.body.classList.remove('is-dragging');
+      });
+      canvas.addEventListener('pointerdown', onPointerDown);
+      canvas.addEventListener('pointermove', onPointerMove);
+      canvas.addEventListener('pointerleave', () => {
+        for (let i = 0; i < portals.length; i++) portals[i].isHovered = false;
+      });
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerCancel);
+      canvas.addEventListener('contextmenu', event => event.preventDefault());
+      canvas.addEventListener('dblclick', event => event.preventDefault());
+      document.addEventListener('touchmove', event => event.preventDefault(), { passive: false });
+      ui.helpButton.addEventListener('click', () => { markInteraction(); setHelp(ui.help.hidden); });
+      ui.help.addEventListener('click', () => setHelp(false));
+      document.addEventListener('pointerdown', event => {
+        if (!ui.help.hidden && !ui.help.contains(event.target) && !ui.helpButton.contains(event.target)) setHelp(false);
+      });
+      for (let i = 0; i < ui.worldButtons.length; i++) ui.worldButtons[i].addEventListener('click', () => focusWorld(i));
+      document.getElementById('leave-world').addEventListener('click', () => releaseWorld(false));
+      document.getElementById('reset-view').addEventListener('click', () => releaseWorld(true));
+      window.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          if (!ui.help.hidden) { setHelp(false); ui.helpButton.focus(); }
+          else if (focusedIndex >= 0) releaseWorld(false);
+        }
+        if (/^[1-4]$/.test(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey) focusWorld(Number(event.key) - 1);
+      });
+
+      function resize() {
+        if (disposed) return;
+        const width = Math.max(1, window.innerWidth);
+        const height = Math.max(1, window.innerHeight);
+        camera.aspect = width / height;
+        // Preserve a comfortable horizontal field on narrow phone screens.
+        const verticalFov = height < 650 && width > height ? 64 : 60;
+        camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(Math.tan(verticalFov * PI / 360), Math.tan(47 * PI / 360) / camera.aspect)));
+        const lift = THREE.MathUtils.lerp(.04, .09, THREE.MathUtils.smoothstep(camera.aspect, .65, 1.1));
+        camera.setViewOffset(width, height, 0, height * lift, width, height);
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(pixelRatio);
+        renderer.setSize(width, height, false);
+        composer.setPixelRatio(pixelRatio);
+        composer.setSize(width, height);
+        renderer.getDrawingBufferSize(bufferSize);
+        const scale = Math.min(.75, 1024 / Math.max(bufferSize.x, bufferSize.y));
+        const targetWidth = Math.max(1, Math.round(bufferSize.x * scale));
+        const targetHeight = Math.max(1, Math.round(bufferSize.y * scale));
+        for (let i = 0; i < portals.length; i++) portals[i].resize(targetWidth, targetHeight);
+      }
+
+      function scheduleResize() {
+        if (!disposed) resizePending = true;
+      }
+      window.addEventListener('resize', scheduleResize);
+      window.addEventListener('orientationchange', () => { scheduleResize(); setTimeout(scheduleResize, 180); });
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleResize);
+      const onMotionChange = event => { reducedMotion = event.matches; };
+      if (motionPreference.addEventListener) motionPreference.addEventListener('change', onMotionChange);
+
+      function renderFrame(timestamp) {
+        if (!running || disposed) return;
+        const dt = Math.min(clock.getDelta(), .05);
+        elapsed += dt;
+        mainTime.value += dt * (reducedMotion ? .18 : 1);
+
+        try {
+          // Resize before drawing, never after presenting a frame.
+          if (resizePending) { resizePending = false; resize(); }
+          const idle = !isOrbiting && elapsed - lastInteraction > 5 && focusedIndex < 0 && !transition.active;
+          const bob = Math.sin(elapsed * .55) * (reducedMotion ? .006 : .05);
+          cube.position.y = bob;
+          if (idle) cube.rotation.y = damp(cube.rotation.y, -.06 + Math.sin(elapsed * .12) * .045, .7, dt);
+          if (focusedIndex >= 0 && !transition.active) {
+            controls.target.y += bob - previousBob;
+            camera.position.y += bob - previousBob;
+          }
+          previousBob = bob;
+          if (transition.active) advanceTransition(dt);
+          else {
+            controls.autoRotate = idle && !reducedMotion;
+            controls.update(dt);
+          }
+          if (!reducedMotion) halo.rotation.z = -.3 + elapsed * .008;
+          if (elapsed > 6) dismissHint();
+
+          cube.updateMatrixWorld(true);
+          camera.updateMatrixWorld(true);
+          renderer.info.reset();
+          for (let i = 0; i < portals.length; i++) {
+            portals[i].update(dt);
+            portals[i].render();
+          }
+          renderer.setRenderTarget(null);
+          bloom.enabled = bloomEnabled;
+          if (bloomEnabled) {
+            bloom.strength = damp(bloom.strength, (reducedMotion ? .4 : .6) + (focusedIndex >= 0 ? .14 : 0), 3, dt);
+          }
+          composer.render(dt);
+
+          if (!hasStarted) {
+            hasStarted = true;
+            clearTimeout(startupTimeout);
+            errorOverlay.hidden = true;
+            document.body.classList.add('is-rendering');
+            measurementStart = timestamp;
+          }
+          if (!performanceDecided && previousFrameTime && timestamp - measurementStart > 300) {
+            measuredTime += Math.min(150, timestamp - previousFrameTime);
+            measuredFrames++;
+            if (timestamp - measurementStart > 2300) {
+              performanceDecided = true;
+              const averageFrame = measuredTime / Math.max(1, measuredFrames);
+              if (averageFrame > 22) bloomEnabled = false;
+              if (averageFrame > 33 && pixelRatio > 1) { pixelRatio = 1; scheduleResize(); }
+            }
+          }
+          previousFrameTime = timestamp;
+          frameHandle = requestAnimationFrame(renderFrame);
+        } catch {
+          renderingFailed = true;
+          pause();
+          showFailure('This device could not keep its rendering window open. Try reloading, or open the gallery in an up-to-date browser with hardware acceleration.');
+        }
+      }
+
+      function resume() {
+        if (disposed || renderingFailed || running || document.hidden) return;
+        running = true;
+        previousFrameTime = 0;
+        clock.start();
+        frameHandle = requestAnimationFrame(renderFrame);
+      }
+
+      function pause() {
+        running = false;
+        cancelAnimationFrame(frameHandle);
+        clock.stop();
+        onPointerCancel();
+      }
+
+      document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else resume(); });
+      window.addEventListener('pagehide', pause);
+      window.addEventListener('pageshow', event => { if (event.persisted && disposed) location.reload(); else resume(); });
+      canvas.addEventListener('webglcontextlost', event => {
+        event.preventDefault();
+        renderingFailed = true;
+        pause();
+        showFailure('The graphics connection was interrupted. Your worlds are safe. Reload to open a new window.');
+      });
+      canvas.addEventListener('webglcontextrestored', () => location.reload());
+
+      function dispose() {
+        if (disposed) return;
+        pause();
+        disposed = true;
+        controls.dispose();
+        const geometries = new Set();
+        const materials = new Set();
+        const textures = new Set(generatedTextures);
+        const gather = object => {
+          if (object.isInstancedMesh) object.dispose();
+          if (object.geometry) geometries.add(object.geometry);
+          if (object.material) {
+            const list = Array.isArray(object.material) ? object.material : [object.material];
+            for (const material of list) {
+              materials.add(material);
+              for (const value of Object.values(material)) if (value && value.isTexture && !value.isRenderTargetTexture) textures.add(value);
+            }
+          }
+        };
+        scene.traverse(gather);
+        for (const worldScene of worldScenes) worldScene.traverse(gather);
+        for (const geometry of geometries) geometry.dispose();
+        for (const material of materials) material.dispose();
+        for (const texture of textures) texture.dispose();
+        for (const portal of portals) portal.target.dispose();
+        bloom.dispose();
+        outputPass.dispose();
+        composer.dispose();
+        renderer.dispose();
+        if (motionPreference.removeEventListener) motionPreference.removeEventListener('change', onMotionChange);
+      }
+
+      window.addEventListener('beforeunload', dispose, { once: true });
+      resize();
+      updateFocusUI();
+      resume();
+    }
+
+    startPortalCube().catch(() => {
+      clearTimeout(startupTimeout);
+      showFailure();
+    });
+  </script>
+</body>
+</html>
