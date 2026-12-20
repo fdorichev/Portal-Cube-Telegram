@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="https://telegram.org/js/telegram-web-app.js?65"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Portal Cube — Non-Euclidean Gallery</title>
+<style>
+  :root {
+    --ink: #d9e6f2;
+    --muted: #6f8296;
+    --line: rgba(150, 200, 255, 0.18);
+    --bg: #05060a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    -webkit-font-smoothing: antialiased;
+    touch-action: none;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #app, #app canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #app canvas { cursor: grab; }
+  #app canvas:active { cursor: grabbing; }
+  body.focused #app canvas { cursor: default; }
+
+  #veil {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: #04050a;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 1.6s ease;
+  }
+  body.veil #veil { opacity: 1; transition: none; }
+
+  .vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 50% 48%, transparent 42%, rgba(0, 0, 0, 0.3) 82%, rgba(0, 0, 0, 0.62) 100%),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.28), transparent 18%, transparent 80%, rgba(0, 0, 0, 0.34));
+    mix-blend-mode: multiply;
+    z-index: 2;
+  }
+
+  .ui {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    padding: max(18px, max(env(safe-area-inset-top), var(--inset-top, 0px))) max(18px, max(env(safe-area-inset-right), var(--inset-right, 0px))) max(18px, max(env(safe-area-inset-bottom), var(--inset-bottom, 0px))) max(18px, max(env(safe-area-inset-left), var(--inset-left, 0px)));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .brand {
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 1.2s ease, transform 1.2s ease;
+  }
+  body.ready .brand { opacity: 1; transform: none; }
+  body.focused .brand { opacity: 0.32; }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: #e8f2fb;
+    text-shadow: 0 0 28px rgba(120, 190, 255, 0.42), 0 0 2px rgba(255, 255, 255, 0.25);
+  }
+  .brand p {
+    margin: 8px 0 0;
+    font-size: 9px;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: #8a9eb2;
+  }
+
+  .help-btn {
+    pointer-events: auto;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: rgba(8, 12, 18, 0.55);
+    color: #a9c0d6;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: border-color 0.25s ease, color 0.25s ease, background 0.25s ease;
+    flex: 0 0 auto;
+  }
+  .help-btn:hover, .help-btn:focus-visible {
+    border-color: rgba(150, 220, 255, 0.55);
+    color: #eaf7ff;
+    background: rgba(18, 28, 40, 0.7);
+    outline: none;
+  }
+
+  .bottom {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: max(6px, max(env(safe-area-inset-bottom), var(--inset-bottom, 0px)));
+  }
+
+  .focus-label {
+    font-size: 11px;
+    letter-spacing: 0.38em;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(4, 8, 14, 0.42);
+    text-transform: uppercase;
+    color: #b9d9f2;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.45s ease, transform 0.45s ease;
+    text-shadow: 0 0 18px rgba(100, 190, 255, 0.4);
+    min-height: 24px;
+    backdrop-filter: blur(6px);
+  }
+  .focus-label.show { opacity: 1; transform: none; }
+
+  .hint {
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: #93a9bd;
+    opacity: 0;
+    transition: opacity 1.4s ease;
+    text-align: center;
+    line-height: 1.8;
+  }
+  body.ready .hint { opacity: 1; }
+  body.interacted .hint { opacity: 0; }
+
+  .help-card {
+    pointer-events: auto;
+    position: fixed;
+    top: max(62px, calc(max(env(safe-area-inset-top), var(--inset-top, 0px)) + 52px));
+    right: max(18px, max(env(safe-area-inset-right), var(--inset-right, 0px)));
+    width: min(290px, calc(100vw - 36px));
+    padding: 16px 17px 15px;
+    border: 1px solid rgba(140, 200, 255, 0.2);
+    border-radius: 3px;
+    background: rgba(6, 10, 16, 0.86);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    color: #b4c8da;
+    font-size: 12px;
+    line-height: 1.7;
+    letter-spacing: 0.02em;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  .help-card.open { opacity: 1; transform: none; pointer-events: auto; }
+  .help-card b {
+    display: block;
+    margin-bottom: 6px;
+    color: #e2f0fb;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    font-size: 11px;
+  }
+  .help-card span { color: #7f93a7; }
+
+  #error {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: #05060a;
+    color: #d9e6f2;
+    font-size: 12px;
+    line-height: 1.7;
+    text-align: center;
+  }
+  #error[hidden] { display: none; }
+
+  @media (max-width: 520px) {
+    .brand h1 { font-size: 11px; letter-spacing: 0.34em; }
+    .brand p { font-size: 8px; }
+    .hint { font-size: 8px; letter-spacing: 0.22em; }
+    .focus-label { font-size: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .brand, .hint, .focus-label, .help-card, #veil { transition: none; }
+  }
+</style>
+</head>
+<body class="veil">
+<div id="app"></div>
+<div class="vignette"></div>
+
+<div class="ui">
+  <div class="top">
+    <div class="brand">
+      <h1>Portal Cube</h1>
+      <p>Non-Euclidean Gallery</p>
+    </div>
+    <button class="help-btn" id="helpBtn" aria-label="About this scene" aria-expanded="false">?</button>
+  </div>
+  <div class="bottom">
+    <div class="focus-label" id="focusLabel"></div>
+    <div class="hint" id="hint">Drag to orbit · Tap a portal</div>
+  </div>
+</div>
+
+<div class="help-card" id="helpCard">
+  <b>Four worlds, one cube</b>
+  Each face is a live window into a world built in real time. Orbit the cube and the worlds shift with true parallax. Tap a portal to step closer; tap it again, tap outside, or press Esc to return. <span>Fully procedural: all scenery is generated in real time.</span>
+</div>
+
+<div id="veil"></div>
+
+<div id="error" hidden>
+  <div>
+    <strong>WebGL is unavailable.</strong><br>
+    Open this page in a browser with hardware acceleration enabled.
+  </div>
+</div>
+
+<script>
+  window.__portalBooted = false;
+  window.addEventListener("error", function () {
+    if (window.__portalBooted) return;
+    var el = document.getElementById("error");
+    if (!el) return;
+    el.hidden = false;
+    var box = el.querySelector("div");
+    if (box) box.innerHTML = "<strong>Could not load the 3D scene.</strong><br>Check your connection and that WebGL is enabled.";
+  }, true);
+  setTimeout(function () {
+    if (window.__portalBooted) return;
+    var el = document.getElementById("error");
+    if (!el) return;
+    el.hidden = false;
+    var box = el.querySelector("div");
+    if (box) box.innerHTML = "<strong>Still loading…</strong><br>If this message stays, WebGL may be unavailable or the device may need more time.";
+  }, 9000);
+</script>
+
+<script src="./gallery.js"></script></body></html>
