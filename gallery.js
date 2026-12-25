@@ -5325,12 +5325,14 @@ void main() {
         (b.w > r.y+r.w-1 && r.y+r.w < this.target.height);
     }
     render(renderer, camera, force) {
+      if (!this.world) return;
       const target = this.target, b = this.bounds;
       // Pad the bilinear footprint and allow small movements on cached frames.
       const x = Math.max(0,Math.floor(b.x)-5), y = Math.max(0,Math.floor(b.y)-5);
       target.scissor.set(x, y, Math.min(target.width,Math.ceil(b.z)+5)-x,
                                Math.min(target.height,Math.ceil(b.w)+5)-y);
       target.scissorTest = true;
+      target.__owner = this;
       dh.copy(this.group.matrixWorld).invert();
       I.multiplyMatrices(dh,camera.matrixWorld);
       const view = this.camera;
@@ -5349,7 +5351,17 @@ void main() {
         world.scene.matrixWorldAutoUpdate = true;
       }
     }
-    update(S,V,G,ne){this.world||(this.world=this.createWorld());this.world.update(S,V);let $=G?0:ne?.62:0;this.dim+=($-this.dim)*Math.min(1,V*6),this.material.uniforms.uDim.value=this.dim,this.material.uniforms.uTime.value=S,this.accent.color.copy(this.color).multiplyScalar(G?.31:ne?.065:.235)}}let Jn=Nf.map((y,S)=>new cr(y,S)),ye={focused:null,ready:!1,animating:!1,animStart:0,animDuration:1,fromPos:new M,fromTarget:new M,toPos:new M,toTarget:new M,onDone:null,fromUp:new M(0,1,0),toUp:new M(0,1,0),savedUp:new M(0,1,0),savedPos:o.clone(),savedTarget:a.clone(),lastInteraction:performance.now(),calm:1,pointer:new Z,focusOffset:new Z},Zc=y=>y<.5?4*y*y*y:1-Math.pow(-2*y+2,3)/2;function ai(y,S,V,G,ne){ye.fromUp.copy(l.up),ye.toUp.copy(ne||te),ye.animating=!0,ye.animStart=performance.now(),ye.animDuration=V,ye.fromPos.copy(l.position),ye.fromTarget.copy(h.target),ye.toPos.copy(y),ye.toTarget.copy(S),ye.onDone=G,h.enabled=!1,h.autoRotate=!1}function Yr(y){if(!ye.animating)return;let S=Math.min(1,Math.max(0,(y-ye.animStart)/(ye.animDuration*1e3))),V=Zc(S);if(l.position.lerpVectors(ye.fromPos,ye.toPos,V),h.target.lerpVectors(ye.fromTarget,ye.toTarget,V),l.up.lerpVectors(ye.fromUp,ye.toUp,V),l.up.lengthSq()<1e-4&&l.up.copy(ye.toUp),l.up.normalize(),l.lookAt(h.target),S>=1){ye.animating=!1;let G=ye.onDone;ye.onDone=null,G&&G()}}function za(){let S=Math.tan(Ar.degToRad(l.fov/2))*Math.min(1,l.aspect);return Ar.clamp(1.56/(.69*S),4.7,14)}function qr(y){Ki?.isVersionAtLeast("6.1")&&(y?Ki.BackButton.show():Ki.BackButton.hide()),y?(e.textContent=String(y.index+1).padStart(2,"0")+" / "+y.name,e.classList.add("show")):e.classList.remove("show")}function Qo(y){if(!ye.ready||ye.animating)return;if(ye.focused===y){vi();return}ye.focused||(ye.savedPos.copy(l.position),ye.savedTarget.copy(h.target),ye.savedUp.copy(l.up)),ye.focused=y,document.body.classList.add("focused"),document.body.classList.add("interacted"),ye.focusOffset.set(0,0),qr(y);let S=y.baseCenter.clone().addScaledVector(y.baseNormal,za());ai(S,y.baseCenter,lh?.35:.85,()=>{h.target.copy(y.baseCenter),h.enabled=!1})}function vi(){!ye.focused||ye.animating||(ye.focused=null,document.body.classList.remove("focused"),qr(null),ai(ye.savedPos,ye.savedTarget,lh?.25:.85,()=>{h.enabled=!0,h.update(),ye.lastInteraction=performance.now()},ye.savedUp))}function Zr(y){let S=ye.focused;if(!S)return;let V=Math.min(1,y*3.5);ye.focusOffset.x+=(ye.pointer.x-ye.focusOffset.x)*V,ye.focusOffset.y+=(ye.pointer.y-ye.focusOffset.y)*V;let G=S.baseNormal,ne=K.crossVectors(te,G).normalize(),$=za();l.position.copy(S.baseCenter).addScaledVector(G,$).addScaledVector(ne,ye.focusOffset.x*.4).addScaledVector(te,ye.focusOffset.y*.4),l.lookAt(S.baseCenter)}let Va=new Bc,os=new Z,Jc=Jn.map(y=>y.mesh),ph=0,Kc=0,Fm=0,mh=-1;function gh(){ye.lastInteraction=performance.now(),document.body.classList.add("interacted")}i.domElement.addEventListener("pointerdown",y=>{ph=y.clientX,Kc=y.clientY,Fm=performance.now(),mh=y.pointerId,gh()}),i.domElement.addEventListener("pointerup",y=>{if(y.pointerId!==mh)return;mh=-1;let S=Math.hypot(y.clientX-ph,y.clientY-Kc),V=performance.now()-Fm;S<9&&V<550&&Jx(y.clientX,y.clientY)}),i.domElement.addEventListener("pointercancel",()=>{mh=-1}),h.addEventListener("start",gh),h.addEventListener("change",()=>{ye.focused&&ye.animating&&gh()}),window.addEventListener("pointermove",y=>{y.pointerType!=="touch"&&(ye.pointer.x=y.clientX/window.innerWidth*2-1,ye.pointer.y=-(y.clientY/window.innerHeight*2-1)),y.pointerType==="touch"&&gh()}),window.addEventListener("pointerup",y=>{y.pointerType==="touch"&&ye.pointer.set(0,0)}),i.domElement.addEventListener("pointerleave",()=>{ye.focused||ye.pointer.set(0,0)});function Jx(y,S){if(!ye.ready||ye.animating)return;let V=i.domElement.getBoundingClientRect();os.x=(y-V.left)/V.width*2-1,os.y=-((S-V.top)/V.height)*2+1,Va.setFromCamera(os,l);let G=Va.intersectObjects(Jc,!1);if(G.length){let ne=G[0].object.userData.portal;ye.focused===ne?vi():(ye.focused&&(ye.focused=null,qr(null),ye.savedPos.copy(o),ye.savedTarget.copy(a)),Qo(ne))}else ye.focused&&vi()}function Hf(){n.classList.remove("open"),t.setAttribute("aria-expanded","false")}function Kx(){let y=n.classList.toggle("open");t.setAttribute("aria-expanded",y?"true":"false")}t.addEventListener("click",y=>{y.stopPropagation(),Kx()}),n.addEventListener("click",Hf),window.addEventListener("pointerdown",y=>{n.classList.contains("open")&&(n.contains(y.target)||t.contains(y.target)||Hf())}),window.addEventListener("keydown",y=>{y.key==="Escape"&&(n.classList.contains("open")?Hf():vi())});
+    update(S,V,G,ne){
+      if(!this.world){
+        // A face that appeared before warmup reached it: finish it a few
+        // generator steps per frame instead of one synchronous full build.
+        const t0=performance.now();
+        do{this.buildStep()}while(!this.world&&performance.now()-t0<6);
+        if(!this.world)return;
+      }
+      this.world.update(S,V);
+      let $=G?0:ne?.62:0;
+      this.dim+=($-this.dim)*Math.min(1,V*6),this.material.uniforms.uDim.value=this.dim,this.material.uniforms.uTime.value=S,this.accent.color.copy(this.color).multiplyScalar(G?.31:ne?.065:.235)}}let Jn=Nf.map((y,S)=>new cr(y,S)),ye={focused:null,ready:!1,animating:!1,animStart:0,animDuration:1,fromPos:new M,fromTarget:new M,toPos:new M,toTarget:new M,onDone:null,fromUp:new M(0,1,0),toUp:new M(0,1,0),savedUp:new M(0,1,0),savedPos:o.clone(),savedTarget:a.clone(),lastInteraction:performance.now(),calm:1,pointer:new Z,focusOffset:new Z},Zc=y=>y<.5?4*y*y*y:1-Math.pow(-2*y+2,3)/2;function ai(y,S,V,G,ne){ye.fromUp.copy(l.up),ye.toUp.copy(ne||te),ye.animating=!0,ye.animStart=performance.now(),ye.animDuration=V,ye.fromPos.copy(l.position),ye.fromTarget.copy(h.target),ye.toPos.copy(y),ye.toTarget.copy(S),ye.onDone=G,h.enabled=!1,h.autoRotate=!1}function Yr(y){if(!ye.animating)return;let S=Math.min(1,Math.max(0,(y-ye.animStart)/(ye.animDuration*1e3))),V=Zc(S);if(l.position.lerpVectors(ye.fromPos,ye.toPos,V),h.target.lerpVectors(ye.fromTarget,ye.toTarget,V),l.up.lerpVectors(ye.fromUp,ye.toUp,V),l.up.lengthSq()<1e-4&&l.up.copy(ye.toUp),l.up.normalize(),l.lookAt(h.target),S>=1){ye.animating=!1;let G=ye.onDone;ye.onDone=null,G&&G()}}function za(){let S=Math.tan(Ar.degToRad(l.fov/2))*Math.min(1,l.aspect);return Ar.clamp(1.56/(.69*S),4.7,14)}function qr(y){Ki?.isVersionAtLeast("6.1")&&(y?Ki.BackButton.show():Ki.BackButton.hide()),y?(e.textContent=String(y.index+1).padStart(2,"0")+" / "+y.name,e.classList.add("show")):e.classList.remove("show")}function Qo(y){if(!ye.ready||ye.animating)return;if(ye.focused===y){vi();return}ye.focused||(ye.savedPos.copy(l.position),ye.savedTarget.copy(h.target),ye.savedUp.copy(l.up)),ye.focused=y,document.body.classList.add("focused"),document.body.classList.add("interacted"),ye.focusOffset.set(0,0),qr(y);let S=y.baseCenter.clone().addScaledVector(y.baseNormal,za());ai(S,y.baseCenter,lh?.35:.85,()=>{h.target.copy(y.baseCenter),h.enabled=!1})}function vi(){!ye.focused||ye.animating||(ye.focused=null,document.body.classList.remove("focused"),qr(null),ai(ye.savedPos,ye.savedTarget,lh?.25:.85,()=>{h.enabled=!0,h.update(),ye.lastInteraction=performance.now()},ye.savedUp))}function Zr(y){let S=ye.focused;if(!S)return;let V=Math.min(1,y*3.5);ye.focusOffset.x+=(ye.pointer.x-ye.focusOffset.x)*V,ye.focusOffset.y+=(ye.pointer.y-ye.focusOffset.y)*V;let G=S.baseNormal,ne=K.crossVectors(te,G).normalize(),$=za();l.position.copy(S.baseCenter).addScaledVector(G,$).addScaledVector(ne,ye.focusOffset.x*.4).addScaledVector(te,ye.focusOffset.y*.4),l.lookAt(S.baseCenter)}let Va=new Bc,os=new Z,Jc=Jn.map(y=>y.mesh),ph=0,Kc=0,Fm=0,mh=-1;function gh(){ye.lastInteraction=performance.now(),document.body.classList.add("interacted")}i.domElement.addEventListener("pointerdown",y=>{ph=y.clientX,Kc=y.clientY,Fm=performance.now(),mh=y.pointerId,gh()}),i.domElement.addEventListener("pointerup",y=>{if(y.pointerId!==mh)return;mh=-1;let S=Math.hypot(y.clientX-ph,y.clientY-Kc),V=performance.now()-Fm;S<9&&V<550&&Jx(y.clientX,y.clientY)}),i.domElement.addEventListener("pointercancel",()=>{mh=-1}),h.addEventListener("start",gh),h.addEventListener("change",()=>{ye.focused&&ye.animating&&gh()}),window.addEventListener("pointermove",y=>{y.pointerType!=="touch"&&(ye.pointer.x=y.clientX/window.innerWidth*2-1,ye.pointer.y=-(y.clientY/window.innerHeight*2-1)),y.pointerType==="touch"&&gh()}),window.addEventListener("pointerup",y=>{y.pointerType==="touch"&&ye.pointer.set(0,0)}),i.domElement.addEventListener("pointerleave",()=>{ye.focused||ye.pointer.set(0,0)});function Jx(y,S){if(!ye.ready||ye.animating)return;let V=i.domElement.getBoundingClientRect();os.x=(y-V.left)/V.width*2-1,os.y=-((S-V.top)/V.height)*2+1,Va.setFromCamera(os,l);let G=Va.intersectObjects(Jc,!1);if(G.length){let ne=G[0].object.userData.portal;ye.focused===ne?vi():(ye.focused&&(ye.focused=null,qr(null),ye.savedPos.copy(o),ye.savedTarget.copy(a)),Qo(ne))}else ye.focused&&vi()}function Hf(){n.classList.remove("open"),t.setAttribute("aria-expanded","false")}function Kx(){let y=n.classList.toggle("open");t.setAttribute("aria-expanded",y?"true":"false")}t.addEventListener("click",y=>{y.stopPropagation(),Kx()}),n.addEventListener("click",Hf),window.addEventListener("pointerdown",y=>{n.classList.contains("open")&&(n.contains(y.target)||t.contains(y.target)||Hf())}),window.addEventListener("keydown",y=>{y.key==="Escape"&&(n.classList.contains("open")?Hf():vi())});
   const AQ_RT=[1,.85,.7,.7,.6], AQ_DPR=[1,1,1,.8,.65];
   let aq=0, aqT=0, aqNext=0, aqProbe=null, goodSince=0;
   const aqBuf=[];
@@ -5422,6 +5434,14 @@ void main() {
   }
   if(Ki){let y=()=>{for(let S of["top","right","bottom","left"]){let V=(Ki.safeAreaInset?.[S]||0)+(Ki.contentSafeAreaInset?.[S]||0);document.documentElement.style.setProperty("--inset-"+S,V+"px")}};y(),Ki.onEvent("safeAreaChanged",y),Ki.onEvent("contentSafeAreaChanged",y),Ki.onEvent("viewportChanged",S=>{S.isStateStable&&ka()}),Ki.onEvent("deactivated",()=>{Of=true;pause()}),Ki.onEvent("activated",()=>{Of=false;ka();resume()}),Ki.isVersionAtLeast("6.1")&&Ki.BackButton.onClick(vi),Ki.isVersionAtLeast("7.7")&&Ki.disableVerticalSwipes(),Ki.expand(),Ki.ready()}window.addEventListener("resize",ka),window.addEventListener("orientationchange",()=>setTimeout(ka,150)),ka();
   let warming = false;
+  const warmStats = {calls: 0, chunks: 0, gated: 0};
+  const parallelCompile = !!(i.getContext && i.getContext().getExtension('KHR_parallel_shader_compile'));
+  function precompile(portal) {
+    // Ask the driver to compile the world's shaders in the background, so
+    // the first frame that shows this face does not stall on compilation.
+    if (parallelCompile && i.compileAsync)
+      i.compileAsync(portal.world.scene, portal.camera).catch(()=>{});
+  }
   let ea = 0, zm = 0, pf = 0, nextFrame = 0, contextLost = false, disposed = false;
   const frameTime = 1000/60;
   function pause() {
@@ -5456,8 +5476,19 @@ void main() {
       const wasVisible = portal.visible;
       portal.updateVisibility(l);
       if (!portal.visible && !wasVisible) continue;
-      if (portal.visible || portal.world) portal.update(ea,S,portal===ye.focused,!!ye.focused);
+      if (portal.visible) portal.update(ea,S,portal===ye.focused,!!ye.focused);
       if (!portal.visible) continue;
+      if (!portal.world && portal.target.__owner !== portal) {
+        // The shared buffer can still hold the opposite face's picture.
+        // Keep a face that is still building dark like unlit obsidian
+        // instead of showing a foreign world for a few frames.
+        portal.target.scissorTest = false;
+        i.setRenderTarget(portal.target);
+        i.clear(true, true, false);
+        i.setRenderTarget(null);
+        portal.target.__owner = portal;
+        portal.dirty = true;
+      }
       // Adjacent faces alternate. Never sample a discarded or out-of-bounds
       // image, even on the first frame after a resize or a fast turn.
       const force = !wasVisible || portal.needsRefresh();
@@ -5470,6 +5501,9 @@ void main() {
     m.uniforms.uTime.value = ea;
     f.strength += ((ye.focused ? .4 : .28)-f.strength)*Math.min(1,S*3);
     u.render(S);
+    // A few frames behind the opaque veil: the visible face renders and
+    // compiles its shaders while the screen still shows the loader.
+    if (veilFrames >= 0 && ++veilFrames >= 3) revealOnce();
   }
 
   let Cb = null;
@@ -5487,7 +5521,17 @@ void main() {
   // Bake behind the veil so the background cannot change mid-transition.
   bakeSky();
   prepareTrim();
-  document.body.classList.add("veil"),requestAnimationFrame(()=>{document.body.classList.remove("veil"),document.body.classList.add("ready")}),ai(o,a,lh?.7:2.3,()=>{h.enabled=!0,h.update(),ye.ready=!0,ye.lastInteraction=performance.now()}),
+  document.body.classList.add("veil");
+  let veilFrames = 0;
+  function revealOnce() {
+    if (veilFrames < 0) return;
+    veilFrames = -1;
+    document.body.classList.remove("veil");
+    document.body.classList.add("ready");
+    // The fly-in starts only after the veil is gone, so its frames are
+    // never interrupted by world construction or first-use shader compiles.
+    ai(o,a,lh?.7:2.3,()=>{h.enabled=!0,h.update(),ye.ready=!0,ye.lastInteraction=performance.now()});
+  }
   document.addEventListener("visibilitychange",()=>document.hidden ? pause() : resume());
   i.domElement.addEventListener("webglcontextlost",()=>{
     contextLost = true;
@@ -5524,16 +5568,26 @@ void main() {
     h.dispose();
     i.dispose();
   });
-  window.__portalDebug={camera:l,controls:h,portals:Jn,state:ye,renderer:i,scene:s,composer:u,bloomPass:f,cubeGroup:ft,focusPortal:Qo,releaseFocus:vi,resize:ka,THREE:Um,getFocusDistance:za,setQuality:n=>{if(!Number.isInteger(n)||n<0||n>=AQ_RT.length)return;aq=n;aqNext=performance.now()+1e9;ka()},getQuality:()=>aq},Vm(performance.now()),window.__portalBooted=!0,hh&&(hh.hidden=!0);
+  window.__portalDebug={camera:l,controls:h,portals:Jn,state:ye,renderer:i,scene:s,composer:u,bloomPass:f,cubeGroup:ft,focusPortal:Qo,releaseFocus:vi,resize:ka,THREE:Um,warmStats,getFocusDistance:za,setQuality:n=>{if(!Number.isInteger(n)||n<0||n>=AQ_RT.length)return;aq=n;aqNext=performance.now()+1e9;ka()},getQuality:()=>aq},Vm(performance.now()),window.__portalBooted=!0,hh&&(hh.hidden=!0);
   function warmNextWorld(deadline) {
     warming = false;
     if (disposed || document.hidden || Of || contextLost) return;
     const portal = Jn.find(p => !p.world);
     if (!portal) return;
+    // Build chunks are heavy (a procedural texture is one chunk), so they
+    // must never interrupt the fly-in or a focus camera move. Run them
+    // only in the calm period after the intro.
+    if (ye.animating || !ye.ready) {
+      warmStats.gated++;
+      scheduleWarmup();
+      return;
+    }
     const start = performance.now();
     do {
       portal.buildStep();
+      warmStats.chunks++;
     } while (!portal.world && deadline?.timeRemaining() > 5 && performance.now()-start < 5);
+    if (portal.world) precompile(portal);
     scheduleWarmup();
   }
   function scheduleWarmup() {
