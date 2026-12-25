@@ -5366,7 +5366,10 @@ void main() {
   let aq=0, aqT=0, aqNext=0, aqProbe=null, goodSince=0;
   const aqBuf=[];
   function aqSample(elapsed) {
-    if (elapsed>200 || ye.animating || !ye.ready || aqT<aqNext) return;
+    // Sample the intro too: the fly-in is the heaviest moment, and a weak
+    // device needs the quality drop while it is happening, not after it.
+    // Skip only the pre-reveal veil frames.
+    if (elapsed>200 || (!ye.ready && !ye.animating) || aqT<aqNext) return;
     aqBuf.push(elapsed);
     if (aqBuf.length < 48) return;
     aqBuf.sort((a,b)=>a-b);
@@ -5526,6 +5529,12 @@ void main() {
   function revealOnce() {
     if (veilFrames < 0) return;
     veilFrames = -1;
+    // A face still assembling when the veil lifts is finished here,
+    // while the screen still shows the loader.
+    for (const portal of Jn) {
+      portal.updateVisibility(l);
+      if (portal.visible && !portal.world) portal.createWorld();
+    }
     document.body.classList.remove("veil");
     document.body.classList.add("ready");
     // The fly-in starts only after the veil is gone, so its frames are
@@ -5572,7 +5581,11 @@ void main() {
   function warmNextWorld(deadline) {
     warming = false;
     if (disposed || document.hidden || Of || contextLost) return;
-    const portal = Jn.find(p => !p.world);
+    // Assemble the cheap worlds first (Neon City ~58ms, Aurora ~195ms,
+    // Ocean ~348ms): a second face is ready almost immediately and the
+    // heaviest slice lands last, when most of the scene is already warm.
+    const rank = {'NEON CITY':0, 'AURORA':1, 'OCEAN':2, 'CANYON':3};
+    const portal = Jn.filter(p => !p.world).sort((a,b) => rank[a.name]-rank[b.name])[0];
     if (!portal) return;
     // Build chunks are heavy (a procedural texture is one chunk), so they
     // must never interrupt the fly-in or a focus camera move. Run them
@@ -5588,7 +5601,9 @@ void main() {
       warmStats.chunks++;
     } while (!portal.world && deadline?.timeRemaining() > 5 && performance.now()-start < 5);
     if (portal.world) precompile(portal);
-    scheduleWarmup();
+    // Space the chunks out: one heavy slice every ~0.2s keeps the gentle
+    // idle bob from stuttering while the remaining worlds assemble.
+    setTimeout(scheduleWarmup, 200);
   }
   function scheduleWarmup() {
     if (warming || Jn.every(p => p.world)) return;
