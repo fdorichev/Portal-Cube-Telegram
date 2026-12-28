@@ -5351,13 +5351,17 @@ void main() {
         world.scene.matrixWorldAutoUpdate = true;
       }
     }
-    update(S,V,G,ne){
+    update(S,V,G,ne,buildUntil){
       if(!this.world){
         // A face that appeared before warmup reached it: finish it a few
-        // generator steps per frame instead of one synchronous full build.
-        const t0=performance.now();
-        do{this.buildStep()}while(!this.world&&performance.now()-t0<6);
+        // generator steps within the frame's shared build budget instead of
+        // one synchronous full build. All unbuilt visible faces share one
+        // deadline, so they can never add up to 6ms each in the same frame.
+        const stop=buildUntil ?? performance.now()+4;
+        while(!this.world&&performance.now()<stop) this.buildStep();
         if(!this.world)return;
+        // Built on screen: compile shaders in the background so the very
+        // first visible frame does not stall on shader compilation.
         precompile(this);
       }
       this.world.update(S,V);
@@ -5476,11 +5480,13 @@ void main() {
     ft.worldToLocal(eye.copy(l.position));
     for (const item of trimBounds) item.part.visible = !behindShell(item.bounds);
     pf++;
+    // One shared world-build budget per frame for every visible unbuilt face.
+    const buildUntil = performance.now() + 4;
     for (const portal of Jn) {
       const wasVisible = portal.visible;
       portal.updateVisibility(l);
       if (!portal.visible && !wasVisible) continue;
-      if (portal.visible) portal.update(ea,S,portal===ye.focused,!!ye.focused);
+      if (portal.visible) portal.update(ea,S,portal===ye.focused,!!ye.focused,buildUntil);
       if (!portal.visible) continue;
       if (!portal.world && portal.target.__owner !== portal) {
         // The shared buffer can still hold the opposite face's picture.
@@ -5534,7 +5540,7 @@ void main() {
     // while the screen still shows the loader.
     for (const portal of Jn) {
       portal.updateVisibility(l);
-      if (portal.visible && !portal.world) portal.createWorld();
+      if (portal.visible && !portal.world) { portal.createWorld(); precompile(portal); }
     }
     document.body.classList.remove("veil");
     document.body.classList.add("ready");
@@ -5599,10 +5605,15 @@ void main() {
       return;
     }
     const start = performance.now();
+    const budget = Math.min(4, deadline ? deadline.timeRemaining() : 4);
+    // Always advance at least one step when the browser forces a timeout,
+    // then keep going only while there is real idle time and budget left.
     do {
       portal.buildStep();
       warmStats.chunks++;
-    } while (!portal.world && deadline?.timeRemaining() > 5 && performance.now()-start < 5);
+    } while (!portal.world && performance.now()-start < budget &&
+             (!deadline || deadline.timeRemaining() > 0.5) &&
+             performance.now()-start < 4);
     if (portal.world) precompile(portal);
     // Space the chunks out: one heavy slice every ~0.2s keeps the gentle
     // idle bob from stuttering while the remaining worlds assemble.
